@@ -120,6 +120,7 @@ export interface KittenState {
   attackCooldown: number;
   pendingDrafts: UpgradeCard[][];
   apexUnlockedTier: number; // increments when boss dies every 5 rounds
+  bossEvolvesAvailable: number; // strictly +1 per boss defeated, -1 per evolution picked
   purchasedApexIds: string[];
   statTrainCounts: { dmg: number; hp: number; haste: number; combo: number };
   downed: boolean;

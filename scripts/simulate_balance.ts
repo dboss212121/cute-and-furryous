@@ -86,22 +86,22 @@ function smartPickUpgrades(eng: GameEngine): void {
   for (const k of eng.state.kittens) {
     while (k.pendingDrafts.length > 0) {
       const draft = k.pendingDrafts[0];
-      // Prefer rare cards, then shot/power/combo
       const best =
         draft.find((c) => c.rarity === 'rare') ??
         draft.find((c) => c.category === 'shot' || c.category === 'combo') ??
         draft[0];
       eng.pickDraft(k.id, 0, best.id);
     }
-    // Buy any affordable Apex Evolutions first
-    const apexList = getAvailableApexForKitten(k);
-    for (const evo of apexList) {
-      if (k.bankedXp >= evo.cost) {
-        eng.buyApex(k.id, evo.id);
+    // Strictly 1 Boss Evolve per token earned!
+    if ((k.bossEvolvesAvailable ?? 0) > 0) {
+      const apexList = getAvailableApexForKitten(k);
+      const affordable = apexList.find((evo) => k.bankedXp >= evo.cost);
+      if (affordable) {
+        eng.buyApex(k.id, affordable.id);
       }
     }
-    // Train stats gently if overflowing XP past next Apex tier cost
-    const reserve = k.apexUnlockedTier < 4 ? 120 : 140;
+    // Train stats gently while keeping enough XP for next Boss Evolve
+    const reserve = 65;
     const stats: Array<'dmg' | 'combo' | 'haste' | 'hp'> = ['dmg', 'combo', 'haste', 'hp'];
     let safety = 0;
     while (safety++ < 6) {
@@ -116,7 +116,11 @@ function smartPickUpgrades(eng: GameEngine): void {
   }
 }
 
-function runSim(label: string, configs: PlayerInitConfig[], smart: boolean): SimResult {
+function runSim(
+  label: string,
+  configs: PlayerInitConfig[],
+  mode: 'skip' | 'lazy' | 'smart'
+): SimResult {
   const eng = new GameEngine(configs, { startEra: 1, seed: 2026 });
   const snapshots: SimResult['snapshots'] = [];
   let failedRound: number | null = null;
@@ -124,9 +128,11 @@ function runSim(label: string, configs: PlayerInitConfig[], smart: boolean): Sim
   const dt = 0.05;
 
   for (let round = 1; round <= 50; round++) {
-    if (smart) {
+    if (mode === 'smart') {
       smartPickUpgrades(eng);
       smartPlaceTowers(eng);
+    } else if (mode === 'lazy' && eng.state.towers.length < 1 && eng.state.houseGold >= 30) {
+      eng.placeTower(eng.state.kittens[0].id, 'cardboard_fort', eng.state.coreGx - 2, eng.state.coreGy);
     }
     eng.forceStartNap();
 
@@ -135,7 +141,6 @@ function runSim(label: string, configs: PlayerInitConfig[], smart: boolean): Sim
     while (eng.state.phase === 'nap' || eng.state.phase === 'night') {
       if (eng.state.phase === 'night') {
         waveTime += dt;
-        // Simple AI steering toward nearest enemy (or home core) + casting powers
         for (const k of eng.state.kittens) {
           if (k.downed) continue;
           const target = eng.state.enemies[0];
@@ -147,7 +152,7 @@ function runSim(label: string, configs: PlayerInitConfig[], smart: boolean): Sim
             else if (d < 65) eng.setPlayerInput(k.id, -dx / Math.max(1, d), -dy / Math.max(1, d));
             else eng.setPlayerInput(k.id, 0, 0);
 
-            if (smart) {
+            if (mode === 'smart') {
               if (k.powers[0].cooldownRemaining <= 0 && d < 185) eng.castPower(k.id, 0);
               if (k.powers[1].cooldownRemaining <= 0 && d < 200) eng.castPower(k.id, 1);
             }
@@ -159,7 +164,7 @@ function runSim(label: string, configs: PlayerInitConfig[], smart: boolean): Sim
         }
       }
       eng.step(dt);
-      if (waveTime > 120) {
+      if (waveTime > 150) {
         failedRound = round;
         break;
       }
@@ -198,10 +203,11 @@ const p3: PlayerInitConfig = { id: 'p3', name: 'Scratchalot', fur: 'tabby', arch
 const p4: PlayerInitConfig = { id: 'p4', name: 'Captain3AM', fur: 'cosmic', archetype: 'captain3am', powers: ['zoomies_3am', 'laser_sweep'] };
 
 const runs = [
-  runSim('1P No-Upgrade Control', [p1], false),
-  runSim('1P Smart Build', [p1], true),
-  runSim('2P Combo Squad', [p1, p2], true),
-  runSim('4P Combo Squad', [p1, p2, p3, p4], true),
+  runSim('1P Skip-Everything', [p1], 'skip'),
+  runSim('1P Lazy Play (1 Box, No Drafts)', [p1], 'lazy'),
+  runSim('1P Smart Build', [p1], 'smart'),
+  runSim('2P Combo Squad', [p1, p2], 'smart'),
+  runSim('4P Combo Squad', [p1, p2, p3, p4], 'smart'),
 ];
 
 for (const r of runs) {

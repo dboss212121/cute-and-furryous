@@ -82,10 +82,12 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             className={`rounded-xl py-2 text-xs font-black border flex items-center justify-center gap-1 ${
               tab === 'apex'
                 ? 'bg-purple-500 text-white border-amber-300'
+                : (kitten.bossEvolvesAvailable ?? 0) > 0
+                ? 'bg-amber-400/25 border-amber-300 text-amber-200 animate-pulse'
                 : 'bg-white/5 border-white/10 text-white/80'
             }`}
           >
-            <Crown className="w-3.5 h-3.5" /> Boss Apex ({availableApex.length})
+            <Crown className="w-3.5 h-3.5" /> Boss Evolve ({kitten.bossEvolvesAvailable ?? 0})
           </button>
           <button
             onClick={() => onChangeTab('train')}
@@ -148,29 +150,39 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Boss-Unlocked Build-Tailored Apex Evolutions */}
+        {/* Tab 2: Boss-Unlocked Build-Tailored Apex Evolutions (Strictly 1 Pick per Boss!) */}
         {tab === 'apex' && (
           <div>
-            <p className="text-[11px] text-purple-200/80 mb-2">
-              Beating a Boss every 5 rounds unlocks Apex Evolutions tailored to your kitten’s active powers &amp; combos! Spend banked XP wisely!
-            </p>
+            <div className={`mb-2.5 rounded-xl border-2 px-3 py-2 text-xs font-black flex items-center justify-between gap-2 ${
+              (kitten.bossEvolvesAvailable ?? 0) > 0
+                ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                : 'bg-black/30 border-white/15 text-purple-200/80'
+            }`}>
+              <span>
+                {(kitten.bossEvolvesAvailable ?? 0) > 0
+                  ? `👑 Choose 1 Evolution below! (${kitten.bossEvolvesAvailable} Boss pick${kitten.bossEvolvesAvailable > 1 ? 's' : ''} ready)`
+                  : '🔒 0 Boss picks left — defeat the next Boss (every 5 rounds) for 1 pick!'}
+              </span>
+              <span className="text-cyan-300 shrink-0">{kitten.bankedXp} XP</span>
+            </div>
             {availableApex.length === 0 ? (
               <div className="rounded-xl bg-black/25 border border-white/10 p-5 text-center text-sm text-purple-200/80">
                 {kitten.apexUnlockedTier === 0
-                  ? 'Defeat the Round 5 Mini-Boss (Sir Tin-Can Squeaks) to unlock your first Power Evolutions! 🏆'
-                  : 'You bought every unlocked Apex Evolution for this tier! Next boss unlocks more!'}
+                  ? 'Defeat the Round 5 Mini-Boss (Sir Tin-Can Squeaks) to earn your 1st Boss Evolution pick! 🏆'
+                  : 'You picked every unlocked evolution for your current powers! Beat the next Boss to unlock more!'}
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {availableApex.map((evo) => {
-                  const canAfford = kitten.bankedXp >= evo.cost;
+                  const hasToken = (kitten.bossEvolvesAvailable ?? 0) > 0;
+                  const canAfford = hasToken && kitten.bankedXp >= evo.cost;
                   return (
                     <div
                       key={evo.id}
                       className={`rounded-2xl p-3 border-2 flex flex-col justify-between ${
                         canAfford
-                          ? 'bg-gradient-to-br from-purple-900/60 to-amber-900/30 border-amber-400'
-                          : 'bg-black/30 border-white/15 opacity-75'
+                          ? 'bg-gradient-to-br from-purple-900/70 to-amber-900/35 border-amber-400'
+                          : 'bg-black/30 border-white/15 opacity-70'
                       }`}
                     >
                       <div>
@@ -191,11 +203,15 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                         onClick={() => onBuyApex(evo.id)}
                         className={`mt-2.5 w-full rounded-xl py-1.5 text-xs font-black active:scale-95 ${
                           canAfford
-                            ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
-                            : 'bg-white/10 text-white/40'
+                            ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-slate-950'
+                            : 'bg-white/10 text-white/45'
                         }`}
                       >
-                        {canAfford ? `Evolve for ${evo.cost} XP!` : `Need ${evo.cost} XP (Save up!)`}
+                        {!hasToken
+                          ? '🔒 Wait for next Boss (1 pick/boss)'
+                          : kitten.bankedXp < evo.cost
+                          ? `Need ${evo.cost} XP (Save up!)`
+                          : `Pick 1 Evo (${evo.cost} XP + 1 Token)`}
                       </button>
                     </div>
                   );

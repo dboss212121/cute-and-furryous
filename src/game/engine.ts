@@ -138,6 +138,7 @@ export function createKitten(
     attackCooldown: 0,
     pendingDrafts: [],
     apexUnlockedTier: 0,
+    bossEvolvesAvailable: 0,
     purchasedApexIds: [],
     statTrainCounts: { dmg: 0, hp: 0, haste: 0, combo: 0 },
     downed: false,
@@ -268,6 +269,7 @@ export class GameEngine {
     k.stats.attackSpeed *= 1 + (k.level - 1) * 0.015;
     k.bankedXp = def.sandboxBankedXp;
     k.apexUnlockedTier = def.sandboxApexTier;
+    k.bossEvolvesAvailable = Math.min(3, Math.max(0, Math.ceil(def.sandboxApexTier / 2)));
     for (let i = 0; i < def.sandboxDrafts; i++) {
       k.pendingDrafts.push(generateDraftCards(k, def.startRound, this.rng));
     }
@@ -290,7 +292,11 @@ export class GameEngine {
       houseHp: save.houseHp || 140,
       houseMaxHp: save.houseMaxHp || 140,
       houseGold: save.houseGold,
-      kittens: save.kittens.map(cloneKitten),
+      kittens: save.kittens.map((raw) => {
+        const c = cloneKitten(raw);
+        c.bossEvolvesAvailable = c.bossEvolvesAvailable ?? 0;
+        return c;
+      }),
       towers: save.towers.map((t) => ({ ...t })),
       synergyLinks: [],
       enemies: [],
@@ -428,6 +434,7 @@ export class GameEngine {
       k.stats.attackDamage = Math.round(k.stats.attackDamage * Math.pow(1.07, k.level - 1));
       k.bankedXp = Math.max(40, Math.round(this.state.kittens[0].bankedXp * 0.9 + avgLevel * 6));
       k.apexUnlockedTier = maxApex;
+      k.bossEvolvesAvailable = Math.min(2, Math.max(...this.state.kittens.map((p) => p.bossEvolvesAvailable ?? 0)));
       const draftsToGive = Math.min(8, Math.max(1, Math.floor((this.state.round - 1) / 2)));
       for (let i = 0; i < draftsToGive; i++) {
         k.pendingDrafts.push(generateDraftCards(k, this.state.round, this.rng));
@@ -2172,6 +2179,8 @@ export class GameEngine {
       const nextTier = Math.floor(clearedRound / 5);
       for (const k of this.state.kittens) {
         if (k.apexUnlockedTier < nextTier) k.apexUnlockedTier = nextTier;
+        // Strictly 1 Boss Evolve pick earned per boss defeated!
+        k.bossEvolvesAvailable = (k.bossEvolvesAvailable ?? 0) + 1;
       }
       unlockedApexTier = nextTier;
     }

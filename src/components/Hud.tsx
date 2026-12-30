@@ -46,9 +46,13 @@ export const Hud: React.FC<HudProps> = ({
   const readyCount = state.kittens.filter((k) => k.readyForNap).length;
   const totalPlayers = state.kittens.length;
   const draftCount = localKitten.pendingDrafts.length;
+  const bossTokens = localKitten.bossEvolvesAvailable ?? 0;
   const hasApex = localKitten.apexUnlockedTier > 0;
   const hpFrac = Math.max(0, state.houseHp / Math.max(1, state.houseMaxHp));
   const xpFrac = Math.min(1, localKitten.xp / Math.max(1, localKitten.xpToNext));
+  const upgradableTowers = state.towers.filter(
+    (tw) => tw.level < 5 && state.houseGold >= TOWER_DEFS[tw.type].cost * [0, 1.0, 1.75, 2.8, 4.2][tw.level]
+  ).length;
 
   // Virtual thumbstick state
   const stickBaseRef = useRef<HTMLDivElement | null>(null);
@@ -198,30 +202,42 @@ export const Hud: React.FC<HudProps> = ({
       {state.phase === 'day' && (
         <div className="fixed bottom-0 left-0 right-0 z-20 p-1.5 sm:p-2 pointer-events-none">
           <div className="mx-auto max-w-4xl flex flex-col gap-1.5 pointer-events-auto">
-            {/* Action pills */}
-            <div className="flex items-center justify-between gap-2">
+            {/* Prominent Upgrade & Boss Evolve Call-Out Pills */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <button
-                  onClick={() => onOpenUpgrades(draftCount > 0 ? 'draft' : hasApex ? 'apex' : 'train')}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-lg border active:scale-95 ${
-                    draftCount > 0
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-200 animate-pulse'
-                      : hasApex
-                      ? 'bg-purple-600 text-white border-amber-300'
-                      : 'bg-slate-900/90 text-amber-200 border-white/20'
-                  }`}
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {draftCount > 0
-                    ? `Pick Upgrade! (${draftCount})`
-                    : hasApex
-                    ? 'Apex & XP Shop'
-                    : 'XP Training'}
-                </button>
+                {draftCount > 0 && (
+                  <button
+                    onClick={() => onOpenUpgrades('draft')}
+                    className="rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-[0_3px_0_#0f0a19] border-2 border-emerald-200 bg-emerald-500 text-slate-950 animate-pulse active:scale-95"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> FREE UPGRADE! ({draftCount})
+                  </button>
+                )}
+                {bossTokens > 0 && (
+                  <button
+                    onClick={() => onOpenUpgrades('apex')}
+                    className="rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-[0_3px_0_#0f0a19] border-2 border-amber-300 bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 animate-bounce active:scale-95"
+                  >
+                    👑 BOSS EVOLVE! ({bossTokens} pick)
+                  </button>
+                )}
+                {draftCount === 0 && bossTokens === 0 && (
+                  <button
+                    onClick={() => onOpenUpgrades(hasApex ? 'apex' : 'train')}
+                    className="rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-[0_3px_0_#0f0a19] border-2 border-white/25 bg-slate-900/95 text-amber-200 active:scale-95"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> {hasApex ? 'Apex & XP Shop' : 'XP Training'}
+                  </button>
+                )}
+                {upgradableTowers > 0 && (
+                  <span className="rounded-xl bg-amber-950/90 border border-amber-400/50 px-2.5 py-1 text-[10.5px] font-black text-amber-200">
+                    ↑ {upgradableTowers} tower{upgradableTowers > 1 ? 's' : ''} ready — tap!
+                  </span>
+                )}
                 {selectedTowerType && (
                   <button
                     onClick={() => onSelectTowerType(null)}
-                    className="rounded-xl bg-slate-800/90 border border-white/20 px-2.5 py-1.5 text-[11px] font-bold text-rose-200"
+                    className="rounded-xl bg-slate-800/95 border-2 border-rose-300/60 px-2.5 py-1.5 text-[11px] font-bold text-rose-200"
                   >
                     Cancel Build ✕
                   </button>

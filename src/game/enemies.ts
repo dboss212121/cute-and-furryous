@@ -23,6 +23,7 @@ export interface EnemyDef {
   bossKind?: 'mini' | 'era';
 }
 
+// Rebalanced: slower, chunkier, SNES/Vampire-Survivors march pacing (~45-65s rounds)
 export const ENEMY_DEFS: Record<string, EnemyDef> = {
   // ERA 1: Cardboard Box (R1-10)
   field_mouse: {
@@ -31,13 +32,13 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#9ca3af',
     accent: '#fca5a5',
     radius: 13,
-    baseHp: 28,
-    speed: 60,
-    armor: 0,
+    baseHp: 82,
+    speed: 35,
+    armor: 2,
     shield: 0,
-    damage: 7,
+    damage: 9,
     range: 0,
-    attackRate: 0.8,
+    attackRate: 0.85,
     gold: 5,
     xp: 6,
     shape: 'mouse',
@@ -49,11 +50,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#fde047',
     accent: '#f59e0b',
     radius: 12,
-    baseHp: 21,
-    speed: 86,
+    baseHp: 62,
+    speed: 52,
     armor: 0,
     shield: 0,
-    damage: 6,
+    damage: 8,
     range: 0,
     attackRate: 1.0,
     gold: 6,
@@ -67,11 +68,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#b45309',
     accent: '#fcd34d',
     radius: 15,
-    baseHp: 46,
-    speed: 52,
-    armor: 2,
+    baseHp: 145,
+    speed: 30,
+    armor: 6,
     shield: 0,
-    damage: 11,
+    damage: 13,
     range: 0,
     attackRate: 0.9,
     gold: 7,
@@ -86,11 +87,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#6b7280',
     accent: '#e5e7eb',
     radius: 15,
-    baseHp: 58,
-    speed: 48,
-    armor: 6,
+    baseHp: 190,
+    speed: 27,
+    armor: 12,
     shield: 0,
-    damage: 9,
+    damage: 12,
     range: 0,
     attackRate: 0.8,
     gold: 9,
@@ -103,16 +104,16 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     name: 'Sir Tin-Can Squeaks',
     color: '#94a3b8',
     accent: '#fbbf24',
-    radius: 29,
-    baseHp: 460,
-    speed: 40,
-    armor: 8,
-    shield: 60,
-    damage: 18,
+    radius: 30,
+    baseHp: 1850,
+    speed: 23,
+    armor: 16,
+    shield: 260,
+    damage: 22,
     range: 0,
-    attackRate: 0.75,
-    gold: 65,
-    xp: 75,
+    attackRate: 0.8,
+    gold: 70,
+    xp: 85,
     shape: 'mouse',
     hat: 'tincan',
     isBoss: true,
@@ -124,15 +125,15 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#fbbf24',
     accent: '#ef4444',
     radius: 34,
-    baseHp: 940,
-    speed: 38,
-    armor: 10,
-    shield: 120,
-    damage: 24,
+    baseHp: 3900,
+    speed: 22,
+    armor: 20,
+    shield: 480,
+    damage: 28,
     range: 0,
-    attackRate: 0.8,
-    gold: 110,
-    xp: 125,
+    attackRate: 0.85,
+    gold: 115,
+    xp: 135,
     shape: 'rat',
     hat: 'crown',
     isBoss: true,
@@ -146,11 +147,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#9ca3af',
     accent: '#ef4444',
     radius: 14,
-    baseHp: 78,
-    speed: 62,
-    armor: 8,
+    baseHp: 215,
+    speed: 37,
+    armor: 14,
     shield: 0,
-    damage: 11,
+    damage: 14,
     range: 0,
     attackRate: 0.9,
     gold: 8,
@@ -164,11 +165,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#57534e',
     accent: '#fda4af',
     radius: 16,
-    baseHp: 112,
-    speed: 58,
-    armor: 4,
+    baseHp: 310,
+    speed: 34,
+    armor: 9,
     shield: 0,
-    damage: 14,
+    damage: 17,
     range: 0,
     attackRate: 0.95,
     gold: 10,
@@ -182,11 +183,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#c2410c',
     accent: '#fed7aa',
     radius: 15,
-    baseHp: 68,
-    speed: 54,
-    armor: 2,
+    baseHp: 195,
+    speed: 32,
+    armor: 6,
     shield: 0,
-    damage: 11,
+    damage: 13,
     range: 195,
     attackRate: 0.55,
     gold: 11,
@@ -200,13 +201,13 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#52525b',
     accent: '#38bdf8',
     radius: 18,
-    baseHp: 130,
-    speed: 45,
-    armor: 10,
-    shield: 70,
-    damage: 15,
+    baseHp: 390,
+    speed: 26,
+    armor: 16,
+    shield: 210,
+    damage: 18,
     range: 0,
-    attackRate: 0.8,
+    attackRate: 0.85,
     gold: 13,
     xp: 15,
     shape: 'rat',
@@ -218,15 +219,15 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#9a3412',
     accent: '#fde047',
     radius: 30,
-    baseHp: 1450,
-    speed: 42,
-    armor: 12,
-    shield: 190,
-    damage: 22,
+    baseHp: 4400,
+    speed: 24,
+    armor: 20,
+    shield: 580,
+    damage: 26,
     range: 190,
-    attackRate: 0.7,
+    attackRate: 0.72,
     gold: 120,
-    xp: 135,
+    xp: 140,
     shape: 'squirrel',
     hat: 'helmet',
     isBoss: true,
@@ -238,15 +239,15 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#3f6212',
     accent: '#facc15',
     radius: 36,
-    baseHp: 2350,
-    speed: 37,
-    armor: 16,
-    shield: 280,
-    damage: 28,
+    baseHp: 7400,
+    speed: 22,
+    armor: 24,
+    shield: 860,
+    damage: 32,
     range: 0,
-    attackRate: 0.8,
+    attackRate: 0.82,
     gold: 175,
-    xp: 180,
+    xp: 185,
     shape: 'rat',
     hat: 'crown',
     isBoss: true,
@@ -260,11 +261,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#475569',
     accent: '#f8fafc',
     radius: 17,
-    baseHp: 175,
-    speed: 68,
-    armor: 8,
+    baseHp: 490,
+    speed: 40,
+    armor: 14,
     shield: 0,
-    damage: 18,
+    damage: 21,
     range: 0,
     attackRate: 1.0,
     gold: 12,
@@ -278,12 +279,12 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#1e293b',
     accent: '#a78bfa',
     radius: 14,
-    baseHp: 118,
-    speed: 96,
-    armor: 2,
-    shield: 55,
-    damage: 15,
-    range: 130,
+    baseHp: 330,
+    speed: 55,
+    armor: 6,
+    shield: 165,
+    damage: 17,
+    range: 135,
     attackRate: 0.75,
     gold: 13,
     xp: 15,
@@ -296,11 +297,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#334155',
     accent: '#60a5fa',
     radius: 19,
-    baseHp: 210,
-    speed: 48,
-    armor: 14,
-    shield: 125,
-    damage: 20,
+    baseHp: 620,
+    speed: 28,
+    armor: 22,
+    shield: 360,
+    damage: 23,
     range: 0,
     attackRate: 0.8,
     gold: 15,
@@ -314,13 +315,13 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#facc15',
     accent: '#b45309',
     radius: 22,
-    baseHp: 310,
-    speed: 38,
-    armor: 22,
+    baseHp: 940,
+    speed: 22,
+    armor: 32,
     shield: 0,
-    damage: 25,
+    damage: 28,
     range: 0,
-    attackRate: 0.7,
+    attackRate: 0.72,
     gold: 18,
     xp: 20,
     shape: 'mouse',
@@ -332,11 +333,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#0f172a',
     accent: '#38bdf8',
     radius: 31,
-    baseHp: 2950,
-    speed: 50,
-    armor: 16,
-    shield: 420,
-    damage: 26,
+    baseHp: 9200,
+    speed: 28,
+    armor: 24,
+    shield: 1200,
+    damage: 30,
     range: 175,
     attackRate: 0.85,
     gold: 185,
@@ -352,11 +353,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#334155',
     accent: '#fb7185',
     radius: 37,
-    baseHp: 4300,
-    speed: 44,
-    armor: 22,
-    shield: 560,
-    damage: 32,
+    baseHp: 13800,
+    speed: 25,
+    armor: 32,
+    shield: 1650,
+    damage: 36,
     range: 0,
     attackRate: 0.85,
     gold: 250,
@@ -374,11 +375,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#78716c',
     accent: '#fde68a',
     radius: 20,
-    baseHp: 260,
-    speed: 56,
-    armor: 10,
-    shield: 40,
-    damage: 18,
+    baseHp: 740,
+    speed: 33,
+    armor: 16,
+    shield: 120,
+    damage: 21,
     range: 0,
     attackRate: 0.9,
     gold: 16,
@@ -393,13 +394,13 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#a8a29e',
     accent: '#f43f5e',
     radius: 23,
-    baseHp: 430,
-    speed: 42,
-    armor: 28,
-    shield: 80,
-    damage: 26,
+    baseHp: 1250,
+    speed: 24,
+    armor: 38,
+    shield: 240,
+    damage: 29,
     range: 0,
-    attackRate: 0.75,
+    attackRate: 0.78,
     gold: 20,
     xp: 22,
     shape: 'possum',
@@ -411,11 +412,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#18181b',
     accent: '#a3e635',
     radius: 17,
-    baseHp: 220,
-    speed: 58,
-    armor: 6,
-    shield: 60,
-    damage: 16,
+    baseHp: 620,
+    speed: 34,
+    armor: 12,
+    shield: 180,
+    damage: 19,
     range: 210,
     attackRate: 0.55,
     gold: 17,
@@ -429,11 +430,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#475569',
     accent: '#fb923c',
     radius: 17,
-    baseHp: 250,
-    speed: 70,
-    armor: 12,
-    shield: 75,
-    damage: 24,
+    baseHp: 710,
+    speed: 41,
+    armor: 18,
+    shield: 220,
+    damage: 26,
     range: 0,
     attackRate: 1.0,
     gold: 18,
@@ -448,11 +449,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#18181b',
     accent: '#84cc16',
     radius: 33,
-    baseHp: 5600,
-    speed: 44,
-    armor: 24,
-    shield: 650,
-    damage: 28,
+    baseHp: 16800,
+    speed: 25,
+    armor: 32,
+    shield: 1900,
+    damage: 32,
     range: 210,
     attackRate: 0.75,
     gold: 260,
@@ -468,11 +469,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#78716c',
     accent: '#fb7185',
     radius: 39,
-    baseHp: 7200,
-    speed: 40,
-    armor: 30,
-    shield: 750,
-    damage: 34,
+    baseHp: 22500,
+    speed: 23,
+    armor: 40,
+    shield: 2300,
+    damage: 38,
     range: 0,
     attackRate: 0.85,
     gold: 330,
@@ -490,11 +491,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#a16207',
     accent: '#fef3c7',
     radius: 19,
-    baseHp: 320,
-    speed: 92,
-    armor: 10,
-    shield: 80,
-    damage: 24,
+    baseHp: 940,
+    speed: 52,
+    armor: 16,
+    shield: 240,
+    damage: 27,
     range: 0,
     attackRate: 1.05,
     gold: 20,
@@ -508,11 +509,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#1f2937',
     accent: '#34d399',
     radius: 19,
-    baseHp: 420,
-    speed: 64,
-    armor: 22,
-    shield: 200,
-    damage: 28,
+    baseHp: 1220,
+    speed: 37,
+    armor: 30,
+    shield: 520,
+    damage: 31,
     range: 0,
     attackRate: 0.95,
     gold: 22,
@@ -526,11 +527,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#44403c',
     accent: '#f59e0b',
     radius: 23,
-    baseHp: 580,
-    speed: 52,
-    armor: 32,
-    shield: 120,
-    damage: 32,
+    baseHp: 1650,
+    speed: 30,
+    armor: 42,
+    shield: 360,
+    damage: 35,
     range: 0,
     attackRate: 0.85,
     gold: 25,
@@ -545,11 +546,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#64748b',
     accent: '#ef4444',
     radius: 16,
-    baseHp: 290,
-    speed: 62,
-    armor: 12,
-    shield: 140,
-    damage: 22,
+    baseHp: 820,
+    speed: 36,
+    armor: 18,
+    shield: 380,
+    damage: 24,
     range: 240,
     attackRate: 0.65,
     gold: 23,
@@ -563,11 +564,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#292524',
     accent: '#fbbf24',
     radius: 36,
-    baseHp: 9400,
-    speed: 44,
-    armor: 34,
-    shield: 950,
-    damage: 36,
+    baseHp: 28000,
+    speed: 25,
+    armor: 44,
+    shield: 2800,
+    damage: 40,
     range: 0,
     attackRate: 0.85,
     gold: 340,
@@ -583,11 +584,11 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
     color: '#b91c1c',
     accent: '#fde047',
     radius: 42,
-    baseHp: 13200,
-    speed: 46,
-    armor: 36,
-    shield: 1350,
-    damage: 40,
+    baseHp: 40000,
+    speed: 26,
+    armor: 48,
+    shield: 3800,
+    damage: 44,
     range: 215,
     attackRate: 0.9,
     gold: 500,
@@ -602,14 +603,15 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
 export function getRoundScaleFactor(round: number): { hpMult: number; dmgMult: number; goldMult: number } {
   const era = Math.ceil(round / 10);
   const inEra = ((round - 1) % 10) + 1;
-  // Strong escalation across Eras 1-5 to keep upgraded squads challenged
-  const eraJump = Math.pow(1.62, era - 1);
-  const hpMult = eraJump * (1 + (inEra - 1) * 0.25);
-  const dmgMult = 1 + (era - 1) * 0.35 + (inEra - 1) * 0.1;
-  const goldMult = 0.52 + (era - 1) * 0.05;
+  // Balanced for ~45-65s sustained waves with slower, tougher critters
+  const eraJump = Math.pow(1.48, era - 1);
+  const hpMult = eraJump * (1 + (inEra - 1) * 0.24);
+  const dmgMult = 1 + (era - 1) * 0.3 + (inEra - 1) * 0.08;
+  const goldMult = 0.28 + (era - 1) * 0.03;
   return { hpMult, dmgMult, goldMult };
 }
 
+// Rhythmic 3-phase wave spawner (~36-46s of spawning -> ~45-65s total battle time!)
 export function buildWaveQueue(
   round: number,
   era: EraId,
@@ -621,12 +623,14 @@ export function buildWaveQueue(
   const inEra = ((round - 1) % 10) + 1;
   const mult = 1 + (playerCount - 1) * countScalePerPlayer;
 
-  const add = (defId: string, count: number, interval: number, startDelay: number) => {
+  const spread = (defId: string, count: number, startSec: number, endSec: number) => {
     const n = Math.max(1, Math.round(count * mult));
+    const span = Math.max(0.5, endSec - startSec);
     for (let i = 0; i < n; i++) {
+      const frac = n === 1 ? 0 : i / (n - 1);
       queue.push({
         defId,
-        delay: startDelay + i * (interval / Math.sqrt(mult)),
+        delay: startSec + frac * span,
         spawnIndex: i % spawnCount,
       });
     }
@@ -634,71 +638,71 @@ export function buildWaveQueue(
 
   if (era === 1) {
     if (inEra === 1) {
-      add('field_mouse', 8, 1.35, 0.4);
+      spread('field_mouse', 14, 0.4, 34);
     } else if (inEra === 2) {
-      add('field_mouse', 9, 1.15, 0.4);
-      add('cheese_sprinter', 4, 1.35, 3.2);
+      spread('field_mouse', 16, 0.4, 38);
+      spread('cheese_sprinter', 6, 10, 39);
     } else if (inEra === 3) {
-      add('field_mouse', 9, 1.05, 0.4);
-      add('cardboard_chewer', 4, 1.45, 2.2);
-      add('cheese_sprinter', 5, 1.1, 5.2);
+      spread('field_mouse', 16, 0.4, 39);
+      spread('cardboard_chewer', 7, 6, 38);
+      spread('cheese_sprinter', 8, 16, 41);
     } else if (inEra === 4) {
-      add('field_mouse', 10, 0.95, 0.4);
-      add('tincan_mouse', 4, 1.45, 2.4);
-      add('cheese_sprinter', 6, 1.0, 4.8);
+      spread('field_mouse', 18, 0.4, 40);
+      spread('tincan_mouse', 8, 8, 41);
+      spread('cheese_sprinter', 9, 15, 42);
     } else if (inEra === 5) {
-      add('field_mouse', 9, 1.0, 0.4);
-      add('tincan_mouse', 5, 1.45, 2.5);
-      queue.push({ defId: 'boss_tincan_squeaks', delay: 5.5, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+      spread('field_mouse', 16, 0.4, 40);
+      spread('tincan_mouse', 8, 10, 42);
+      queue.push({ defId: 'boss_tincan_squeaks', delay: 20, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
     } else if (inEra === 6) {
-      add('cheese_sprinter', 10, 0.85, 0.4);
-      add('tincan_mouse', 6, 1.25, 2.0);
-      add('cardboard_chewer', 5, 1.35, 5.5);
+      spread('cheese_sprinter', 16, 0.4, 41);
+      spread('tincan_mouse', 10, 6, 42);
+      spread('cardboard_chewer', 9, 14, 42);
     } else if (inEra === 7) {
-      add('field_mouse', 13, 0.75, 0.4);
-      add('tincan_mouse', 7, 1.2, 1.8);
-      add('cheese_sprinter', 7, 0.95, 6.2);
+      spread('field_mouse', 22, 0.4, 42);
+      spread('tincan_mouse', 12, 8, 42);
+      spread('cheese_sprinter', 10, 16, 43);
     } else if (inEra === 8) {
-      add('cardboard_chewer', 8, 1.05, 0.4);
-      add('tincan_mouse', 8, 1.15, 2.2);
-      add('cheese_sprinter', 8, 0.85, 5.8);
+      spread('cardboard_chewer', 13, 0.4, 41);
+      spread('tincan_mouse', 13, 6, 42);
+      spread('cheese_sprinter', 12, 16, 43);
     } else if (inEra === 9) {
-      add('field_mouse', 14, 0.7, 0.4);
-      add('tincan_mouse', 9, 1.05, 1.8);
-      add('cardboard_chewer', 7, 1.1, 4.8);
+      spread('field_mouse', 24, 0.4, 42);
+      spread('tincan_mouse', 14, 6, 43);
+      spread('cardboard_chewer', 12, 14, 43);
     } else {
-      add('tincan_mouse', 8, 1.2, 0.4);
-      add('cheese_sprinter', 9, 0.95, 2.8);
-      queue.push({ defId: 'boss_king_squeak', delay: 6.5, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+      spread('tincan_mouse', 14, 0.4, 42);
+      spread('cheese_sprinter', 14, 8, 43);
+      queue.push({ defId: 'boss_king_squeak', delay: 24, spawnIndex: 0, isBoss: true, bossKind: 'era' });
     }
   } else if (era === 2) {
-    add('helmet_mouse', 8 + Math.floor(inEra * 0.9), 0.95, 0.4);
-    add('sewer_rat', 6 + Math.floor(inEra * 0.75), 1.15, 2.0);
-    if (inEra >= 2) add('acorn_sniper', 3 + Math.floor(inEra * 0.55), 1.55, 3.8);
-    if (inEra >= 4) add('trashlid_rat', 3 + Math.floor((inEra - 3) * 0.7), 1.65, 5.2);
-    if (inEra === 5) queue.push({ defId: 'boss_acorn_sgt', delay: 6.5, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_dumpster_baron', delay: 7.5, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    spread('helmet_mouse', 15 + inEra, 0.4, 42);
+    spread('sewer_rat', 10 + Math.floor(inEra * 0.9), 6, 43);
+    if (inEra >= 2) spread('acorn_sniper', 5 + Math.floor(inEra * 0.6), 12, 43);
+    if (inEra >= 4) spread('trashlid_rat', 4 + Math.floor((inEra - 2) * 0.8), 16, 44);
+    if (inEra === 5) queue.push({ defId: 'boss_acorn_sgt', delay: 24, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+    if (inEra === 10) queue.push({ defId: 'boss_dumpster_baron', delay: 26, spawnIndex: 0, isBoss: true, bossKind: 'era' });
   } else if (era === 3) {
-    add('raccoon_bandito', 9 + Math.floor(inEra * 0.9), 0.9, 0.4);
-    add('crow_bomber', 5 + Math.floor(inEra * 0.65), 1.25, 2.2);
-    if (inEra >= 2) add('riot_rat', 4 + Math.floor(inEra * 0.6), 1.45, 4.0);
-    if (inEra >= 4) add('cheese_golem', 3 + Math.floor((inEra - 3) * 0.55), 1.95, 5.6);
-    if (inEra === 5) queue.push({ defId: 'boss_captain_caw', delay: 7.0, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_el_bandito', delay: 8.0, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    spread('raccoon_bandito', 16 + inEra, 0.4, 43);
+    spread('crow_bomber', 9 + Math.floor(inEra * 0.7), 6, 44);
+    if (inEra >= 2) spread('riot_rat', 6 + Math.floor(inEra * 0.7), 12, 44);
+    if (inEra >= 4) spread('cheese_golem', 4 + Math.floor((inEra - 2) * 0.6), 18, 44);
+    if (inEra === 5) queue.push({ defId: 'boss_captain_caw', delay: 25, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+    if (inEra === 10) queue.push({ defId: 'boss_el_bandito', delay: 28, spawnIndex: 0, isBoss: true, bossKind: 'era' });
   } else if (era === 4) {
-    add('trenchcoat_rat', 7 + Math.floor(inEra * 0.75), 1.05, 0.4);
-    add('skunk_bomber', 4 + Math.floor(inEra * 0.55), 1.4, 2.6);
-    if (inEra >= 2) add('possum_panzer', 4 + Math.floor(inEra * 0.5), 1.75, 4.0);
-    if (inEra >= 3) add('raccoon_sapper', 4 + Math.floor(inEra * 0.55), 1.35, 5.6);
-    if (inEra === 5) queue.push({ defId: 'boss_stinkenstein', delay: 7.5, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_mega_possum', delay: 8.5, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    spread('trenchcoat_rat', 13 + inEra, 0.4, 44);
+    spread('skunk_bomber', 7 + Math.floor(inEra * 0.65), 7, 44);
+    if (inEra >= 2) spread('possum_panzer', 5 + Math.floor(inEra * 0.6), 14, 45);
+    if (inEra >= 3) spread('raccoon_sapper', 6 + Math.floor(inEra * 0.65), 18, 45);
+    if (inEra === 5) queue.push({ defId: 'boss_stinkenstein', delay: 26, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+    if (inEra === 10) queue.push({ defId: 'boss_mega_possum', delay: 28, spawnIndex: 0, isBoss: true, bossKind: 'era' });
   } else {
-    add('coyote_scout', 9 + Math.floor(inEra * 0.85), 0.82, 0.4);
-    add('commando_raccoon', 6 + Math.floor(inEra * 0.65), 1.15, 2.4);
-    if (inEra >= 2) add('laser_rat', 4 + Math.floor(inEra * 0.55), 1.3, 3.8);
-    if (inEra >= 3) add('burrow_badger', 3 + Math.floor((inEra - 2) * 0.6), 1.8, 5.5);
-    if (inEra === 5) queue.push({ defId: 'boss_bulldozer_badger', delay: 8.0, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_alpha_mecha', delay: 9.0, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    spread('coyote_scout', 16 + inEra, 0.4, 44);
+    spread('commando_raccoon', 10 + Math.floor(inEra * 0.8), 7, 45);
+    if (inEra >= 2) spread('laser_rat', 6 + Math.floor(inEra * 0.65), 14, 45);
+    if (inEra >= 3) spread('burrow_badger', 4 + Math.floor((inEra - 2) * 0.7), 20, 45);
+    if (inEra === 5) queue.push({ defId: 'boss_bulldozer_badger', delay: 27, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+    if (inEra === 10) queue.push({ defId: 'boss_alpha_mecha', delay: 29, spawnIndex: 0, isBoss: true, bossKind: 'era' });
   }
 
   queue.sort((a, b) => a.delay - b.delay);
