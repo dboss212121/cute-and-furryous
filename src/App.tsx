@@ -427,6 +427,14 @@ export default function App() {
     }
   }, [inGame, uiState?.phase, uiState?.round, tipsDisabled, activeComic, upgradeOpen, helpOpen, activeTip, seenTips, localId]);
 
+  // Failsafe: clear stuck movement inputs whenever leaving Night or opening a modal
+  useEffect(() => {
+    if (!inGame || uiState?.phase !== 'night' || activeComic || upgradeOpen || helpOpen) {
+      stickRef.current = { dx: 0, dy: 0 };
+      keysRef.current.clear();
+    }
+  }, [inGame, uiState?.phase, activeComic, upgradeOpen, helpOpen]);
+
   // Main game & render loop
   useEffect(() => {
     if (!inGame) return;
@@ -717,7 +725,15 @@ export default function App() {
         onSkipAll={skipAllTips}
       />
 
-      <HowToPlayModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+      {localKitten && (
+        <HowToPlayModal
+          open={helpOpen}
+          onClose={() => setHelpOpen(false)}
+          kitten={localKitten}
+          currentEra={uiState.era}
+          currentRound={uiState.round}
+        />
+      )}
 
       {/* Round clear mini-toast banner during Day */}
       {uiState.phase === 'day' && uiState.roundSummary && !upgradeOpen && (

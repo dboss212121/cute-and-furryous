@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BookOpen, Copy, HelpCircle, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock } from 'lucide-react';
 import { getEraDef } from '../game/eras';
 import { POWER_DEFS } from '../game/powers';
@@ -54,7 +54,7 @@ export const Hud: React.FC<HudProps> = ({
     (tw) => tw.level < 5 && state.houseGold >= TOWER_DEFS[tw.type].cost * [0, 1.0, 1.75, 2.8, 4.2][tw.level]
   ).length;
 
-  // Vampire Survivors floating tethered joystick (press & drag anywhere!)
+  // Vampire Survivors floating tethered joystick with multi-layer stuck-input failsafes
   const [hasDraggedOnce, setHasDraggedOnce] = useState(false);
   const [floatStick, setFloatStick] = useState<{
     active: boolean;
@@ -64,10 +64,66 @@ export const Hud: React.FC<HudProps> = ({
     ky: number;
   }>({ active: false, ox: 0, oy: 0, kx: 0, ky: 0 });
   const touchOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
+  const padRef = useRef<HTMLDivElement | null>(null);
+  const onMoveInputRef = useRef(onMoveInput);
+  onMoveInputRef.current = onMoveInput;
+
+  const resetStick = useCallback(() => {
+    const prev = touchOriginRef.current;
+    touchOriginRef.current = null;
+    if (prev && padRef.current) {
+      try {
+        if (padRef.current.hasPointerCapture(prev.pointerId)) {
+          padRef.current.releasePointerCapture(prev.pointerId);
+        }
+      } catch {
+        // Ignore release errors when pointer is already gone
+      }
+    }
+    setFloatStick((p) => (p.active ? { active: false, ox: 0, oy: 0, kx: 0, ky: 0 } : p));
+    onMoveInputRef.current(0, 0);
+  }, []);
+
+  // Reset stick immediately on phase transitions or unmount so unmounting mid-drag never sticks!
+  useEffect(() => {
+    if (state.phase !== 'night') resetStick();
+    return () => resetStick();
+  }, [state.phase, resetStick]);
+
+  // Global window failsafe while active (catches missed pointerup, OS gestures, tab switch, blur)
+  useEffect(() => {
+    if (!floatStick.active) return;
+    const onWinUp = (e: PointerEvent) => {
+      if (!touchOriginRef.current || touchOriginRef.current.pointerId === e.pointerId) {
+        resetStick();
+      }
+    };
+    const onWinCancel = () => resetStick();
+    const onVisChange = () => {
+      if (document.hidden) resetStick();
+    };
+    window.addEventListener('pointerup', onWinUp, true);
+    window.addEventListener('pointercancel', onWinCancel, true);
+    window.addEventListener('blur', onWinCancel);
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      window.removeEventListener('pointerup', onWinUp, true);
+      window.removeEventListener('pointercancel', onWinCancel, true);
+      window.removeEventListener('blur', onWinCancel);
+      document.removeEventListener('visibilitychange', onVisChange);
+    };
+  }, [floatStick.active, resetStick]);
 
   const handleStickStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (touchOriginRef.current !== null) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // Always let a fresh touch replace/negate any stale pointer so the stick can never lock up!
+    if (touchOriginRef.current !== null && touchOriginRef.current.pointerId !== e.pointerId) {
+      resetStick();
+    }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some mobile WebViews throw on synthetic pointers; window listeners still handle release
+    }
     touchOriginRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
     setHasDraggedOnce(true);
     setFloatStick({
@@ -77,12 +133,17 @@ export const Hud: React.FC<HudProps> = ({
       kx: e.clientX,
       ky: e.clientY,
     });
-    onMoveInput(0, 0);
+    onMoveInputRef.current(0, 0);
   };
 
   const handleStickMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const orig = touchOriginRef.current;
     if (!orig || orig.pointerId !== e.pointerId) return;
+    // Failsafe: if mouse button is no longer held, immediately stop
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      resetStick();
+      return;
+    }
     const maxR = 44;
     const fullSpeedR = 26;
     const deadzone = 5;
@@ -101,10 +162,10 @@ export const Hud: React.FC<HudProps> = ({
 
     const nd = Math.hypot(dx, dy);
     if (nd < deadzone) {
-      onMoveInput(0, 0);
+      onMoveInputRef.current(0, 0);
     } else {
       const mag = Math.min(1, (nd - deadzone) / (fullSpeedR - deadzone));
-      onMoveInput((dx / nd) * mag, (dy / nd) * mag);
+      onMoveInputRef.current((dx / nd) * mag, (dy / nd) * mag);
     }
 
     setFloatStick({
@@ -118,9 +179,7 @@ export const Hud: React.FC<HudProps> = ({
 
   const handleStickEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     if (touchOriginRef.current && touchOriginRef.current.pointerId !== e.pointerId) return;
-    touchOriginRef.current = null;
-    setFloatStick((prev) => ({ ...prev, active: false }));
-    onMoveInput(0, 0);
+    resetStick();
   };
 
   const p0 = POWER_DEFS[localKitten.powers[0].id];
@@ -344,17 +403,19 @@ export const Hud: React.FC<HudProps> = ({
         <>
           {/* Full-viewport press-and-drag movement pad (below top bar & power buttons!) */}
           <div
+            ref={padRef}
             data-testid="floating-joystick-pad"
             onPointerDown={handleStickStart}
             onPointerMove={handleStickMove}
             onPointerUp={handleStickEnd}
             onPointerCancel={handleStickEnd}
+            onLostPointerCapture={resetStick}
             className="fixed inset-0 z-10 touch-none cursor-grab active:cursor-grabbing"
           />
 
           {/* Floating ring drawn right under thumb/cursor when pressed */}
           {floatStick.active && (
-            <div className="fixed inset-0 z-10 pointer-events-none">
+            <div data-testid="floating-joystick-visual" className="fixed inset-0 z-10 pointer-events-none">
               <div
                 className="fixed w-[88px] h-[88px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300/60 bg-slate-950/25"
                 style={{ left: floatStick.ox, top: floatStick.oy }}

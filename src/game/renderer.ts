@@ -403,151 +403,351 @@ function drawEraScenery(
   const arenaY = t.offsetY - 18 * t.scale;
   const arenaR = t.offsetX + (t.worldW + 18) * t.scale;
   const arenaB = t.offsetY + (t.worldH + 18) * t.scale;
+  const leftW = Math.max(0, arenaX);
+  const rightX = arenaR;
+  const rightW = Math.max(0, canvasW - arenaR);
+  const topH = Math.max(0, arenaY);
+  const botY = arenaB;
+  const botH = Math.max(0, canvasH - arenaB);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // Era-specific outer ground texture
-  if (state.era === 1 || state.era === 4) {
+  // 1. Rich Full-Screen Layered Backdrop Ground/Sky per Era
+  if (state.era === 1) {
+    // Warm brick alley courtyard across entire screen + cobblestone lower ground
+    const bh = 24;
+    const bw = 48;
+    const wallSplit = Math.max(canvasH * 0.42, topH + 30);
+    for (let y = 0; y < canvasH; y += bh) {
+      const off = (Math.floor(y / bh) % 2) * (bw / 2);
+      const isWall = y < wallSplit;
+      for (let x = -bw; x < canvasW + bw; x += bw) {
+        const h = tileHash(x, y, 11);
+        ctx.fillStyle = isWall
+          ? h > 0.7 ? '#7c4d35' : h > 0.35 ? '#6d432e' : '#5f3926'
+          : h > 0.65 ? '#57534e' : h > 0.3 ? '#4c4844' : '#44403c';
+        ctx.fillRect(x + off, y, bw - 2, bh - 2);
+      }
+    }
+    // Cozy Alley Deli glowing warm strip at top if room
+    if (topH > 22) {
+      ctx.fillStyle = '#fef08a';
+      ctx.globalAlpha = 0.25;
+      ctx.fillRect(canvasW * 0.14, 0, canvasW * 0.72, Math.min(34, topH));
+      ctx.globalAlpha = 1;
+    }
+  } else if (state.era === 2) {
+    // Vibrant multi-toned emerald forest meadow filling the ENTIRE screen!
+    const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+    grad.addColorStop(0, '#14532d');
+    grad.addColorStop(0.22, '#166534');
+    grad.addColorStop(0.75, '#15803d');
+    grad.addColorStop(1, '#14532d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Dithered meadow grass patches across the whole screen
+    const tile = 32;
+    for (let y = 0; y < canvasH; y += tile) {
+      for (let x = 0; x < canvasW; x += tile) {
+        const h = tileHash(x, y, 22);
+        if (h > 0.55) {
+          ctx.fillStyle = h > 0.8 ? 'rgba(74, 222, 128, 0.22)' : 'rgba(34, 197, 94, 0.16)';
+          ctx.fillRect(x, y, tile, tile);
+        } else if (h < 0.18) {
+          ctx.fillStyle = 'rgba(134, 239, 172, 0.25)';
+          ctx.fillRect(x + 8, y + 12, 3, 7);
+          ctx.fillRect(x + 13, y + 10, 3, 9);
+        }
+      }
+    }
+
+    // Continuous winding sparkling blue river curving across the FULL lower/side background!
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-40, canvasH * 0.78);
+    ctx.bezierCurveTo(
+      canvasW * 0.28,
+      canvasH * 0.64,
+      canvasW * 0.68,
+      canvasH * 0.94,
+      canvasW + 40,
+      canvasH * 0.8
+    );
+    ctx.strokeStyle = '#92400e'; // sandy bank
+    ctx.lineWidth = 68;
+    ctx.stroke();
+    ctx.strokeStyle = '#0284c7'; // deep water
+    ctx.lineWidth = 54;
+    ctx.stroke();
+    ctx.strokeStyle = '#38bdf8'; // bright current
+    ctx.lineWidth = 34;
+    ctx.stroke();
+    // Animated water shimmer ripples
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([16, 26]);
+    ctx.lineDashOffset = -now * 28;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  } else if (state.era === 3) {
+    // Rich twilight sunset-to-plum parking lot across full screen
+    const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+    grad.addColorStop(0, '#7e22ce');
+    grad.addColorStop(0.28, '#4c1d95');
+    grad.addColorStop(0.55, '#3b3348');
+    grad.addColorStop(1, '#2d2638');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Asphalt speckles
+    for (let i = 0; i < 90; i++) {
+      const sx = tileHash(i, 3, 33) * canvasW;
+      const sy = tileHash(i, 9, 33) * canvasH;
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(Math.round(sx), Math.round(sy), 3, 3);
+    }
+    // Painted yellow parking stripes across ALL margins
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+    for (let y = 80; y < canvasH - 40; y += 78) {
+      if (leftW > 20) ctx.fillRect(8, y, Math.min(96, leftW - 16), 5);
+      if (rightW > 20) ctx.fillRect(rightX + 8, y, Math.min(96, rightW - 16), 5);
+    }
+    for (let x = 30; x < canvasW - 30; x += 90) {
+      if (topH > 20) ctx.fillRect(x, 8, 5, Math.min(48, topH - 12));
+      if (botH > 20) ctx.fillRect(x, botY + 8, 5, Math.min(48, botH - 12));
+    }
+    // Cute retro neon accent strip glow along top
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.22)';
+    ctx.fillRect(0, 0, canvasW, Math.min(28, canvasH * 0.08));
+  } else if (state.era === 4) {
+    // Cozy warm red-brick basement walls + warm wood wainscoting
     const bh = 22;
     const bw = 44;
-    ctx.strokeStyle = 'rgba(0,0,0,0.24)';
-    ctx.lineWidth = 1.5;
     for (let y = 0; y < canvasH; y += bh) {
       const off = (Math.floor(y / bh) % 2) * (bw / 2);
       for (let x = -bw; x < canvasW + bw; x += bw) {
-        const h = tileHash(x, y, state.era);
-        if (h > 0.62) {
-          ctx.fillStyle = state.era === 1 ? 'rgba(120, 72, 48, 0.18)' : 'rgba(71, 85, 105, 0.22)';
-          ctx.fillRect(x + off, y, bw, bh);
-        }
-        ctx.strokeRect(x + off, y, bw, bh);
+        const h = tileHash(x, y, 44);
+        ctx.fillStyle = h > 0.7 ? '#63384a' : h > 0.35 ? '#552f40' : '#4a2736';
+        ctx.fillRect(x + off, y, bw - 2, bh - 2);
       }
     }
-  } else if (state.era === 2 || state.era === 5) {
-    for (let i = 0; i < 75; i++) {
-      const gx = tileHash(i, 1, state.era) * canvasW;
-      const gy = tileHash(i, 2, state.era) * canvasH;
-      if (gx > arenaX && gx < arenaR && gy > arenaY && gy < arenaB) continue;
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(74, 222, 128, 0.22)' : 'rgba(21, 128, 61, 0.28)';
-      ctx.fillRect(Math.round(gx), Math.round(gy), 4, 8);
-      ctx.fillRect(Math.round(gx + 5), Math.round(gy + 2), 4, 6);
-    }
-    if (state.era === 2) {
-      ctx.fillStyle = 'rgba(14, 165, 233, 0.4)';
+    // Diagonal soft moon/sun window shafts
+    ctx.save();
+    ctx.fillStyle = state.phase === 'day' ? 'rgba(254, 243, 199, 0.14)' : 'rgba(147, 197, 253, 0.12)';
+    ctx.beginPath();
+    ctx.moveTo(canvasW * 0.2, 0);
+    ctx.lineTo(canvasW * 0.32, 0);
+    ctx.lineTo(canvasW * 0.45, canvasH);
+    ctx.lineTo(canvasW * 0.25, canvasH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(canvasW * 0.68, 0);
+    ctx.lineTo(canvasW * 0.8, 0);
+    ctx.lineTo(canvasW * 0.92, canvasH);
+    ctx.lineTo(canvasW * 0.72, canvasH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  } else {
+    // Era 5: Bright storybook sunny clover meadow + rolling hills!
+    const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+    grad.addColorStop(0, '#38bdf8');
+    grad.addColorStop(0.14, '#22c55e');
+    grad.addColorStop(0.55, '#16a34a');
+    grad.addColorStop(1, '#15803d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    // Rolling pixel hills along top horizon
+    ctx.fillStyle = '#4ade80';
+    for (let x = -40; x < canvasW + 120; x += 150) {
       ctx.beginPath();
-      ctx.ellipse(arenaX * 0.45, canvasH * 0.72, Math.max(28, arenaX * 0.52), 24, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(x + 60, Math.min(82, topH + 30), 115, 58, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.4)';
-      const sh = Math.sin(now * 2.5) * 6;
-      ctx.fillRect(arenaX * 0.3 + sh, canvasH * 0.71, 18, 3);
-      ctx.fillRect(arenaX * 0.48 - sh, canvasH * 0.73, 14, 3);
     }
-  } else if (state.era === 3) {
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
-    for (let y = 70; y < canvasH - 70; y += 72) {
-      if (arenaX > 50) ctx.fillRect(10, y, Math.min(90, arenaX - 24), 4);
-      if (canvasW - arenaR > 50) ctx.fillRect(arenaR + 14, y, Math.min(90, canvasW - arenaR - 24), 4);
+    // Garden clover tufts & tiny daisies across full screen
+    for (let i = 0; i < 85; i++) {
+      const gx = tileHash(i, 4, 55) * canvasW;
+      const gy = tileHash(i, 8, 55) * canvasH;
+      if (gx > arenaX && gx < arenaR && gy > arenaY && gy < arenaB) continue;
+      ctx.fillStyle = i % 4 === 0 ? '#fef08a' : i % 5 === 0 ? '#fda4af' : 'rgba(187, 247, 208, 0.35)';
+      ctx.fillRect(Math.round(gx), Math.round(gy), i % 4 === 0 ? 4 : 3, i % 4 === 0 ? 4 : 6);
     }
   }
 
-  const place = (id: SceneryId, x: number, y: number, scale = 1.15, glowColor?: string) => {
+  // 2. Helper to stamp crisp 16-bit scenery props around ALL 4 margins without overlapping arena
+  const place = (id: SceneryId, x: number, y: number, scale = 1.25, glowColor?: string) => {
     const spr = getScenerySprite(id);
     const w = spr.width * scale;
     const h = spr.height * scale;
-    if (x + w * 0.3 > arenaX && x - w * 0.3 < arenaR && y + h * 0.3 > arenaY && y - h * 0.3 < arenaB) {
+    // Allow subtle edge overlap only at extreme corners outside actual floor
+    if (
+      x + w * 0.25 > arenaX + 8 &&
+      x - w * 0.25 < arenaR - 8 &&
+      y + h * 0.25 > arenaY + 8 &&
+      y - h * 0.25 < arenaB - 8
+    ) {
       return;
     }
     if (glowColor) {
-      const pulse = 0.24 + Math.sin(now * 4 + x) * 0.06;
-      const g = ctx.createRadialGradient(x, y - h * 0.2, 4, x, y - h * 0.2, w * 1.45);
-      g.addColorStop(0, hexAlpha(glowColor, state.phase === 'night' ? pulse * 1.9 : pulse * 0.7));
+      const pulse = 0.28 + Math.sin(now * 4 + x) * 0.08;
+      const g = ctx.createRadialGradient(x, y - h * 0.15, 4, x, y - h * 0.15, w * 1.5);
+      g.addColorStop(0, hexAlpha(glowColor, state.phase === 'night' ? pulse * 1.85 : pulse * 0.8));
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(x, y - h * 0.2, w * 1.45, 0, Math.PI * 2);
+      ctx.arc(x, y - h * 0.15, w * 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.fillRect(Math.round(x - w * 0.38), Math.round(y + h * 0.35), Math.round(w * 0.76), 7);
+    ctx.fillRect(Math.round(x - w * 0.38), Math.round(y + h * 0.34), Math.round(w * 0.76), 7);
     ctx.drawImage(spr, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h));
   };
 
-  const leftW = Math.max(0, arenaX);
-  const rightX = arenaR;
-  const rightW = Math.max(0, canvasW - arenaR);
-
+  // Ring ALL 4 margins with lush Era-curated props!
   if (state.era === 1) {
-    if (leftW > 65) {
-      place('streetlamp', leftW * 0.68, canvasH * 0.22, 1.35, '#fde047');
-      place('dumpster', leftW * 0.42, canvasH * 0.44, 1.4);
-      place('trashbag', leftW * 0.7, canvasH * 0.56, 1.1);
-      place('crate', leftW * 0.45, canvasH * 0.72, 1.2);
+    if (leftW > 40) {
+      place('streetlamp', leftW * 0.65, canvasH * 0.22, 1.35, '#fde047');
+      place('dumpster', leftW * 0.42, canvasH * 0.42, 1.45);
+      place('trashbag', leftW * 0.7, canvasH * 0.56, 1.15);
+      place('crate', leftW * 0.42, canvasH * 0.72, 1.3);
     }
-    if (rightW > 65) {
-      place('dumpster', rightX + rightW * 0.56, canvasH * 0.26, 1.35);
-      place('crate', rightX + rightW * 0.42, canvasH * 0.48, 1.25);
-      place('streetlamp', rightX + rightW * 0.34, canvasH * 0.68, 1.35, '#fde047');
-      place('trashbag', rightX + rightW * 0.68, canvasH * 0.75, 1.05);
+    if (rightW > 40) {
+      place('dumpster', rightX + rightW * 0.56, canvasH * 0.26, 1.4);
+      place('crate', rightX + rightW * 0.42, canvasH * 0.48, 1.3);
+      place('streetlamp', rightX + rightW * 0.36, canvasH * 0.68, 1.35, '#fde047');
+      place('trashbag', rightX + rightW * 0.68, canvasH * 0.76, 1.1);
+    }
+    if (topH > 46) {
+      for (let x = 60; x < canvasW - 60; x += 150) {
+        place(x % 300 === 60 ? 'streetlamp' : 'crate', x, topH * 0.58, 1.05, x % 300 === 60 ? '#fde047' : undefined);
+      }
+    }
+    if (botH > 50) {
+      for (let x = 80; x < canvasW - 80; x += 170) {
+        place(x % 340 === 80 ? 'dumpster' : 'trashbag', x, botY + botH * 0.42, 1.1);
+      }
     }
   } else if (state.era === 2) {
-    if (leftW > 55) {
-      place('pine_tree', leftW * 0.25, canvasH * 0.19, 1.65);
-      place('oak_tree', leftW * 0.66, canvasH * 0.27, 1.55);
-      place('pine_tree', leftW * 0.32, canvasH * 0.42, 1.55);
-      place('boulder', leftW * 0.72, canvasH * 0.49, 1.2);
-      place('campfire', leftW * 0.58, canvasH * 0.6, 1.25, '#fb923c');
-      place('wildflower', leftW * 0.26, canvasH * 0.66, 1.15);
-      place('oak_tree', leftW * 0.38, canvasH * 0.82, 1.5);
-      place('wildflower', leftW * 0.74, canvasH * 0.8, 1.1);
+    // Dense 16-bit pine & oak forest framing EVERY visible side (desktop AND mobile portrait!)
+    if (leftW > 36) {
+      place('pine_tree', leftW * 0.22, canvasH * 0.16, 1.75);
+      place('oak_tree', leftW * 0.68, canvasH * 0.25, 1.65);
+      place('pine_tree', leftW * 0.28, canvasH * 0.4, 1.7);
+      place('boulder', leftW * 0.72, canvasH * 0.47, 1.3);
+      place('campfire', leftW * 0.55, canvasH * 0.58, 1.35, '#fb923c');
+      place('wildflower', leftW * 0.22, canvasH * 0.64, 1.25);
+      place('oak_tree', leftW * 0.36, canvasH * 0.82, 1.65);
+      place('pine_tree', leftW * 0.72, canvasH * 0.86, 1.55);
     }
-    if (rightW > 55) {
-      place('oak_tree', rightX + rightW * 0.34, canvasH * 0.2, 1.6);
-      place('pine_tree', rightX + rightW * 0.72, canvasH * 0.26, 1.7);
-      place('wildflower', rightX + rightW * 0.28, canvasH * 0.42, 1.1);
-      place('pine_tree', rightX + rightW * 0.64, canvasH * 0.48, 1.6);
-      place('boulder', rightX + rightW * 0.34, canvasH * 0.6, 1.25);
-      place('oak_tree', rightX + rightW * 0.68, canvasH * 0.72, 1.55);
-      place('wildflower', rightX + rightW * 0.38, canvasH * 0.78, 1.2);
+    if (rightW > 36) {
+      place('oak_tree', rightX + rightW * 0.3, canvasH * 0.18, 1.7);
+      place('pine_tree', rightX + rightW * 0.74, canvasH * 0.24, 1.8);
+      place('wildflower', rightX + rightW * 0.28, canvasH * 0.4, 1.2);
+      place('pine_tree', rightX + rightW * 0.64, canvasH * 0.48, 1.7);
+      place('boulder', rightX + rightW * 0.32, canvasH * 0.6, 1.3);
+      place('oak_tree', rightX + rightW * 0.7, canvasH * 0.74, 1.7);
+      place('pine_tree', rightX + rightW * 0.3, canvasH * 0.86, 1.6);
+    }
+    // Top treeline canopy (huge visual boost on mobile portrait!)
+    if (topH > 40) {
+      for (let x = 24; x < canvasW - 10; x += 68) {
+        const usePine = Math.floor(x / 68) % 2 === 0;
+        place(usePine ? 'pine_tree' : 'oak_tree', x, Math.max(24, topH * 0.48), topH > 95 ? 1.5 : 1.15);
+      }
+      if (topH > 105) {
+        place('wildflower', canvasW * 0.25, topH * 0.8, 1.15);
+        place('boulder', canvasW * 0.72, topH * 0.78, 1.15);
+      }
+    }
+    // Bottom forest bank & campfire (fills bottom on mobile portrait!)
+    if (botH > 45) {
+      for (let x = 30; x < canvasW - 10; x += 78) {
+        const idx = Math.floor(x / 78);
+        place(
+          idx % 3 === 0 ? 'pine_tree' : idx % 3 === 1 ? 'oak_tree' : 'wildflower',
+          x,
+          botY + Math.min(botH * 0.45, 58),
+          1.25
+        );
+      }
+      if (botH > 110) {
+        place('campfire', canvasW * 0.5, botY + botH * 0.46, 1.3, '#fb923c');
+      }
     }
   } else if (state.era === 3) {
-    if (leftW > 65) {
-      place('streetlamp', leftW * 0.74, canvasH * 0.2, 1.35, '#fde047');
-      place('retro_car_red', leftW * 0.44, canvasH * 0.36, 1.55);
-      place('shopping_cart', leftW * 0.6, canvasH * 0.56, 1.2);
-      place('retro_car_teal', leftW * 0.45, canvasH * 0.73, 1.5);
+    if (leftW > 40) {
+      place('streetlamp', leftW * 0.72, canvasH * 0.18, 1.35, '#fde047');
+      place('retro_car_red', leftW * 0.44, canvasH * 0.36, 1.6);
+      place('shopping_cart', leftW * 0.6, canvasH * 0.56, 1.25);
+      place('retro_car_teal', leftW * 0.44, canvasH * 0.74, 1.6);
     }
-    if (rightW > 65) {
-      place('retro_car_teal', rightX + rightW * 0.54, canvasH * 0.28, 1.55);
+    if (rightW > 40) {
+      place('retro_car_teal', rightX + rightW * 0.54, canvasH * 0.28, 1.6);
       place('streetlamp', rightX + rightW * 0.28, canvasH * 0.46, 1.35, '#fde047');
-      place('retro_car_red', rightX + rightW * 0.56, canvasH * 0.64, 1.5);
-      place('shopping_cart', rightX + rightW * 0.34, canvasH * 0.78, 1.2);
+      place('retro_car_red', rightX + rightW * 0.56, canvasH * 0.64, 1.6);
+      place('shopping_cart', rightX + rightW * 0.34, canvasH * 0.78, 1.25);
+    }
+    if (topH > 50) {
+      for (let x = 70; x < canvasW - 60; x += 150) {
+        place(x % 300 === 70 ? 'retro_car_red' : 'retro_car_teal', x, topH * 0.56, 1.2);
+      }
+    }
+    if (botH > 55) {
+      for (let x = 80; x < canvasW - 70; x += 160) {
+        place(x % 320 === 80 ? 'shopping_cart' : 'streetlamp', x, botY + botH * 0.42, 1.15, x % 320 !== 80 ? '#fde047' : undefined);
+      }
     }
   } else if (state.era === 4) {
-    if (leftW > 65) {
-      place('window_moon', leftW * 0.48, canvasH * 0.22, 1.35, '#93c5fd');
-      place('bookshelf', leftW * 0.5, canvasH * 0.45, 1.45);
-      place('floor_lamp', leftW * 0.76, canvasH * 0.62, 1.3, '#fde047');
-      place('radiator', leftW * 0.42, canvasH * 0.76, 1.2);
+    if (leftW > 40) {
+      place('window_moon', leftW * 0.48, canvasH * 0.22, 1.4, '#93c5fd');
+      place('bookshelf', leftW * 0.5, canvasH * 0.45, 1.5);
+      place('floor_lamp', leftW * 0.76, canvasH * 0.62, 1.35, '#fde047');
+      place('radiator', leftW * 0.42, canvasH * 0.76, 1.25);
     }
-    if (rightW > 65) {
-      place('window_moon', rightX + rightW * 0.52, canvasH * 0.22, 1.35, '#93c5fd');
-      place('monstera', rightX + rightW * 0.44, canvasH * 0.44, 1.35);
-      place('bookshelf', rightX + rightW * 0.58, canvasH * 0.68, 1.4);
-      place('floor_lamp', rightX + rightW * 0.28, canvasH * 0.72, 1.3, '#fde047');
+    if (rightW > 40) {
+      place('window_moon', rightX + rightW * 0.52, canvasH * 0.22, 1.4, '#93c5fd');
+      place('monstera', rightX + rightW * 0.44, canvasH * 0.44, 1.4);
+      place('bookshelf', rightX + rightW * 0.58, canvasH * 0.68, 1.45);
+      place('floor_lamp', rightX + rightW * 0.28, canvasH * 0.72, 1.35, '#fde047');
+    }
+    if (topH > 48) {
+      for (let x = 70; x < canvasW - 60; x += 140) {
+        place(x % 280 === 70 ? 'window_moon' : 'bookshelf', x, topH * 0.54, 1.05, x % 280 === 70 ? '#93c5fd' : undefined);
+      }
+    }
+    if (botH > 50) {
+      for (let x = 70; x < canvasW - 60; x += 160) {
+        place(x % 320 === 70 ? 'monstera' : 'radiator', x, botY + botH * 0.42, 1.1);
+      }
     }
   } else {
-    if (leftW > 50) {
-      place('apple_tree', leftW * 0.44, canvasH * 0.24, 1.55);
-      place('hedge', leftW * 0.56, canvasH * 0.44, 1.25);
-      place('flowerbed', leftW * 0.46, canvasH * 0.58, 1.25);
-      place('mailbox', leftW * 0.68, canvasH * 0.72, 1.25);
+    if (leftW > 36) {
+      place('apple_tree', leftW * 0.44, canvasH * 0.22, 1.65);
+      place('hedge', leftW * 0.56, canvasH * 0.44, 1.3);
+      place('flowerbed', leftW * 0.46, canvasH * 0.58, 1.3);
+      place('mailbox', leftW * 0.68, canvasH * 0.74, 1.3);
     }
-    if (rightW > 50) {
-      place('apple_tree', rightX + rightW * 0.56, canvasH * 0.24, 1.55);
-      place('birdbath', rightX + rightW * 0.44, canvasH * 0.44, 1.3);
-      place('flowerbed', rightX + rightW * 0.56, canvasH * 0.58, 1.25);
-      place('hedge', rightX + rightW * 0.48, canvasH * 0.74, 1.25);
+    if (rightW > 36) {
+      place('apple_tree', rightX + rightW * 0.56, canvasH * 0.22, 1.65);
+      place('birdbath', rightX + rightW * 0.44, canvasH * 0.44, 1.35);
+      place('flowerbed', rightX + rightW * 0.56, canvasH * 0.58, 1.3);
+      place('hedge', rightX + rightW * 0.48, canvasH * 0.74, 1.3);
+    }
+    if (topH > 42) {
+      for (let x = 40; x < canvasW - 30; x += 84) {
+        place(Math.floor(x / 84) % 2 === 0 ? 'apple_tree' : 'hedge', x, topH * 0.52, 1.2);
+      }
+    }
+    if (botH > 48) {
+      for (let x = 50; x < canvasW - 40; x += 100) {
+        place(Math.floor(x / 100) % 2 === 0 ? 'flowerbed' : 'apple_tree', x, botY + botH * 0.42, 1.15);
+      }
     }
   }
 
