@@ -366,7 +366,7 @@ export const TOWER_FUSIONS: TowerFusionDef[] = [
     desc: 'Laser burns marked foes into Catnip Inferno explosions!',
     dmgMult: 1.75,
     rateMult: 1.2,
-    rangeMult: 1.18,
+    rangeMult: 1.15,
     bonusTags: ['catnip', 'burn'],
   },
   {
@@ -390,7 +390,7 @@ export const TOWER_FUSIONS: TowerFusionDef[] = [
     desc: 'Explosive tuna cans wrapped in slow-web yarn trigger Bowling Slams!',
     dmgMult: 1.7,
     rateMult: 1.15,
-    rangeMult: 1.18,
+    rangeMult: 1.15,
     bonusTags: ['yarn', 'hiss'],
   },
   {
@@ -414,7 +414,7 @@ export const TOWER_FUSIONS: TowerFusionDef[] = [
     desc: 'Hyper-speed scratching dojo that bathes allies in Zoomies!',
     dmgMult: 1.65,
     rateMult: 1.35,
-    rangeMult: 1.22,
+    rangeMult: 1.2,
     bonusTags: ['catnip', 'zoomies'],
   },
 ];
@@ -444,9 +444,9 @@ export function getTowerComputedStats(tower: {
   fusionId: string | null;
 }) {
   const def = TOWER_DEFS[tower.type];
-  const lvlScale = 1 + (tower.level - 1) * 0.42;
+  const lvlScale = 1 + (tower.level - 1) * 0.4;
   let dmg = def.baseDamage * lvlScale;
-  let range = def.baseRange * (1 + (tower.level - 1) * 0.06);
+  let range = def.baseRange * (1 + (tower.level - 1) * 0.05);
   let rate = def.baseFireRate * (1 + (tower.level - 1) * 0.1);
   let maxHp = Math.round(def.baseHp * (1 + (tower.level - 1) * 0.35));
   const tags = new Set<StatusTag>(def.tags);

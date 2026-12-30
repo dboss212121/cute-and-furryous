@@ -36,10 +36,10 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     desc: string;
     icon: string;
   }> = [
-    { key: 'dmg', label: 'Sharp Claw Drill', desc: '+12% Basic Paw-Shot Dmg +2', icon: '🐾' },
-    { key: 'hp', label: 'Belly Fluff Armor', desc: '+30 Max HP & +16 Shield', icon: '🛡️' },
-    { key: 'haste', label: 'Espresso Catnip', desc: '+10% Attack Speed & +8 Move Spd', icon: '⚡' },
-    { key: 'combo', label: 'Synergy Degree', desc: '+14% Combo Dmg & +3 Armor Shred', icon: '🔥' },
+    { key: 'dmg', label: 'Sharp Claw Drill', desc: '+10% Basic Paw-Shot Dmg +2', icon: '🐾' },
+    { key: 'hp', label: 'Belly Fluff Armor', desc: '+30 Max HP & +15 Shield', icon: '🛡️' },
+    { key: 'haste', label: 'Espresso Catnip', desc: '+10% Attack Speed & +5 Move Spd', icon: '⚡' },
+    { key: 'combo', label: 'Synergy Degree', desc: '+10% Combo Dmg & +3 Armor Shred', icon: '🔥' },
   ];
 
   return (

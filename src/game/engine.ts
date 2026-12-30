@@ -261,9 +261,9 @@ export class GameEngine {
     const def = getEraDef(eraId);
     k.level = def.sandboxLevel;
     k.xpToNext = Math.round(38 * Math.pow(1.24, k.level - 1));
-    k.maxHp += (k.level - 1) * 14;
+    k.maxHp += (k.level - 1) * 10;
     k.hp = k.maxHp;
-    k.maxShield += (k.level - 1) * 6;
+    k.maxShield += (k.level - 1) * 5;
     k.shield = k.maxShield;
     k.stats.attackDamage = Math.round(k.stats.attackDamage * Math.pow(1.075, k.level - 1));
     k.stats.attackSpeed *= 1 + (k.level - 1) * 0.015;
@@ -427,9 +427,9 @@ export class GameEngine {
     if (avgLevel > 1) {
       k.level = avgLevel;
       k.xpToNext = Math.round(38 * Math.pow(1.24, k.level - 1));
-      k.maxHp += (k.level - 1) * 14;
+      k.maxHp += (k.level - 1) * 10;
       k.hp = k.maxHp;
-      k.maxShield += (k.level - 1) * 6;
+      k.maxShield += (k.level - 1) * 5;
       k.shield = k.maxShield;
       k.stats.attackDamage = Math.round(k.stats.attackDamage * Math.pow(1.07, k.level - 1));
       k.bankedXp = Math.max(40, Math.round(this.state.kittens[0].bankedXp * 0.9 + avgLevel * 6));
@@ -623,20 +623,20 @@ export class GameEngine {
     k.bankedXp -= cost;
     k.statTrainCounts[stat] = count + 1;
     if (stat === 'dmg') {
-      k.stats.attackDamage = Math.round(k.stats.attackDamage * 1.12 + 2);
+      k.stats.attackDamage = Math.round(k.stats.attackDamage * 1.1 + 2);
       this.spawnText(k.x, k.y - 24, '+Claw Power!', '#fb923c', 13);
     } else if (stat === 'hp') {
       k.maxHp += 30;
       k.hp = k.maxHp;
-      k.maxShield += 16;
+      k.maxShield += 15;
       k.shield = k.maxShield;
       this.spawnText(k.x, k.y - 24, '+Chonk HP!', '#4ade80', 13);
     } else if (stat === 'haste') {
       k.stats.attackSpeed *= 1.1;
-      k.stats.moveSpeed = Math.min(320, k.stats.moveSpeed + 8);
+      k.stats.moveSpeed = Math.min(320, k.stats.moveSpeed + 5);
       this.spawnText(k.x, k.y - 24, '+Zoomies!', '#c084fc', 13);
     } else {
-      k.stats.comboDmgMult *= 1.14;
+      k.stats.comboDmgMult *= 1.1;
       k.stats.armorShred += 3;
       this.spawnText(k.x, k.y - 24, '+Synergy!', '#facc15', 13);
     }
@@ -2139,9 +2139,9 @@ export class GameEngine {
         k.xp -= k.xpToNext;
         k.level += 1;
         k.xpToNext = Math.round(k.xpToNext * 1.24 + 8);
-        k.maxHp += 14;
+        k.maxHp += 10;
         k.hp = k.maxHp;
-        k.maxShield += 6;
+        k.maxShield += 5;
         k.shield = k.maxShield;
         k.stats.attackDamage += 2;
         this.spawnText(k.x, k.y - 30, `LEVEL ${k.level}!`, '#fde047', 16);

@@ -176,7 +176,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     desc: 'Crowd-control queen! Combines Yarn + Static for Thunder-Yarn chains.',
     hpBonus: 0,
     dmgBonus: 1,
-    speedBonus: 12,
+    speedBonus: 10,
     critBonus: 0.04,
   },
   {
@@ -189,7 +189,7 @@ export const ARCHETYPES: ArchetypeDef[] = [
     hpBonus: 0,
     dmgBonus: 3,
     speedBonus: -5,
-    critBonus: 0.06,
+    critBonus: 0.05,
   },
   {
     id: 'captain3am',
@@ -200,8 +200,8 @@ export const ARCHETYPES: ArchetypeDef[] = [
     desc: 'Speed demon beaming down armored rats at supersonic paw-speed.',
     hpBonus: -10,
     dmgBonus: 1,
-    speedBonus: 28,
-    critBonus: 0.08,
+    speedBonus: 25,
+    critBonus: 0.05,
   },
 ];
 

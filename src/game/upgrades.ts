@@ -129,7 +129,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
   {
     id: 'combo_purr_reactor',
     title: 'Purr-Reactor Overload',
-    description: 'ALL Status Combos deal +45% dmg & refund 0.7s on both Power cooldowns!',
+    description: 'ALL Status Combos deal +45% dmg & refund 0.5s on both Power cooldowns!',
     cost: 80,
     tier: 2,
     kind: 'combo',
@@ -160,7 +160,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
   },
 ];
 
-export const STAT_TRAIN_BASE_COST = 32;
+export const STAT_TRAIN_BASE_COST = 30;
 
 export function getStatTrainCost(
   stat: 'dmg' | 'hp' | 'haste' | 'combo',
@@ -212,7 +212,7 @@ export function generateDraftCards(
     {
       id: `shot_dmg_${round}`,
       title: 'Sharp Claws',
-      subtitle: '+28% Paw-Shot Damage & +3 Armor Shred',
+      subtitle: '+25% Paw-Shot Damage & +3 Armor Shred',
       category: 'shot',
       tags: [],
       rarity: 'common',
@@ -263,7 +263,7 @@ export function generateDraftCards(
     {
       id: `p1_dmg_${round}`,
       title: `Buff ${p1.shortName}`,
-      subtitle: `+32% Damage & +12% Radius on ${p1.name}`,
+      subtitle: `+30% Damage & +10% Radius on ${p1.name}`,
       category: 'power1',
       tags: p1.tags,
       rarity: 'common',
@@ -274,7 +274,7 @@ export function generateDraftCards(
     {
       id: `p1_cd_${round}`,
       title: `Quick ${p1.shortName}`,
-      subtitle: `-14% Cooldown & +14% Damage on ${p1.name}`,
+      subtitle: `-10% Cooldown & +10% Damage on ${p1.name}`,
       category: 'power1',
       tags: p1.tags,
       rarity: 'rare',
@@ -286,7 +286,7 @@ export function generateDraftCards(
     {
       id: `p2_dmg_${round}`,
       title: `Buff ${p2.shortName}`,
-      subtitle: `+32% Damage & +12% Radius on ${p2.name}`,
+      subtitle: `+30% Damage & +10% Radius on ${p2.name}`,
       category: 'power2',
       tags: p2.tags,
       rarity: 'common',
@@ -297,7 +297,7 @@ export function generateDraftCards(
     {
       id: `p2_cd_${round}`,
       title: `Quick ${p2.shortName}`,
-      subtitle: `-14% Cooldown & +14% Damage on ${p2.name}`,
+      subtitle: `-10% Cooldown & +10% Damage on ${p2.name}`,
       category: 'power2',
       tags: p2.tags,
       rarity: 'rare',
@@ -309,7 +309,7 @@ export function generateDraftCards(
     {
       id: `combo_amp_${round}`,
       title: 'Synergy Purr-fection',
-      subtitle: '+32% Status Combo Damage & +0.3s CDR refund/combo',
+      subtitle: '+30% Status Combo Damage & +0.25s CDR refund/combo',
       category: 'combo',
       tags: ['zoomies'],
       rarity: 'rare',
@@ -319,7 +319,7 @@ export function generateDraftCards(
     {
       id: `combo_melt_${round}`,
       title: 'Tin-Opener Fangs',
-      subtitle: '+6 Armor Shred & +35% Shield Breaker mult',
+      subtitle: '+5 Armor Shred & +35% Shield Breaker mult',
       category: 'combo',
       tags: ['burn', 'static'],
       rarity: 'common',
@@ -330,7 +330,7 @@ export function generateDraftCards(
     {
       id: `stat_spd_${round}`,
       title: 'Midnight Sprints',
-      subtitle: '+20% Attack Speed & +18 Move Speed',
+      subtitle: '+20% Attack Speed & +15 Move Speed',
       category: 'stat',
       tags: ['zoomies'],
       rarity: 'common',
@@ -360,7 +360,7 @@ export function generateDraftCards(
     {
       id: `stat_gold_${round}`,
       title: 'Lucky Whiskers',
-      subtitle: '+18% House Gold & +15% XP from critters',
+      subtitle: '+15% House Gold & +15% XP from critters',
       category: 'stat',
       tags: [],
       rarity: 'common',
@@ -390,7 +390,7 @@ export function generateDraftCards(
 export function applyDraftCard(kitten: KittenState, card: UpgradeCard): void {
   const key = card.applyKey;
   if (key === 'shot_dmg') {
-    kitten.stats.attackDamage = Math.round(kitten.stats.attackDamage * 1.28);
+    kitten.stats.attackDamage = Math.round(kitten.stats.attackDamage * 1.25);
     kitten.stats.armorShred += 3;
   } else if (key === 'shot_split') {
     kitten.basicShotMods.splitCount = Math.min(5, kitten.basicShotMods.splitCount + 1);
@@ -405,29 +405,29 @@ export function applyDraftCard(kitten: KittenState, card: UpgradeCard): void {
     if (!kitten.activeTags.includes(tag)) kitten.activeTags.push(tag);
   } else if (key === 'p1_dmg') {
     kitten.powers[0].level += 1;
-    kitten.powers[0].damageMult *= 1.32;
-    kitten.powers[0].areaMult *= 1.12;
+    kitten.powers[0].damageMult *= 1.3;
+    kitten.powers[0].areaMult *= 1.1;
   } else if (key === 'p1_cd') {
     kitten.powers[0].level += 1;
-    kitten.powers[0].cooldownMult = Math.max(0.35, kitten.powers[0].cooldownMult * 0.86);
-    kitten.powers[0].damageMult *= 1.14;
+    kitten.powers[0].cooldownMult = Math.max(0.35, kitten.powers[0].cooldownMult * 0.9);
+    kitten.powers[0].damageMult *= 1.1;
   } else if (key === 'p2_dmg') {
     kitten.powers[1].level += 1;
-    kitten.powers[1].damageMult *= 1.32;
-    kitten.powers[1].areaMult *= 1.12;
+    kitten.powers[1].damageMult *= 1.3;
+    kitten.powers[1].areaMult *= 1.1;
   } else if (key === 'p2_cd') {
     kitten.powers[1].level += 1;
-    kitten.powers[1].cooldownMult = Math.max(0.35, kitten.powers[1].cooldownMult * 0.86);
-    kitten.powers[1].damageMult *= 1.14;
+    kitten.powers[1].cooldownMult = Math.max(0.35, kitten.powers[1].cooldownMult * 0.9);
+    kitten.powers[1].damageMult *= 1.1;
   } else if (key === 'combo_amp') {
-    kitten.stats.comboDmgMult *= 1.32;
-    kitten.stats.comboCdrRefund += 0.3;
+    kitten.stats.comboDmgMult *= 1.3;
+    kitten.stats.comboCdrRefund += 0.25;
   } else if (key === 'combo_melt') {
-    kitten.stats.armorShred += 6;
+    kitten.stats.armorShred += 5;
     kitten.stats.shieldMult += 0.35;
   } else if (key === 'stat_spd') {
     kitten.stats.attackSpeed *= 1.2;
-    kitten.stats.moveSpeed = Math.min(310, kitten.stats.moveSpeed + 18);
+    kitten.stats.moveSpeed = Math.min(310, kitten.stats.moveSpeed + 15);
   } else if (key === 'stat_hp') {
     kitten.maxHp += 45;
     kitten.hp = kitten.maxHp;
@@ -438,7 +438,7 @@ export function applyDraftCard(kitten: KittenState, card: UpgradeCard): void {
     kitten.stats.critChance = Math.min(0.85, kitten.stats.critChance + 0.1);
     kitten.stats.critMult += 0.3;
   } else if (key === 'stat_gold') {
-    kitten.stats.goldBonus += 0.18;
+    kitten.stats.goldBonus += 0.15;
     kitten.stats.xpBonus += 0.15;
   }
 }
@@ -461,8 +461,8 @@ export function applyApexEvolution(kitten: KittenState, evo: ApexEvolutionDef): 
     if (slot) {
       slot.evolvedId = evo.id;
       slot.damageMult *= 1.45;
-      slot.areaMult *= 1.22;
-      slot.cooldownMult = Math.max(0.35, slot.cooldownMult * 0.88);
+      slot.areaMult *= 1.2;
+      slot.cooldownMult = Math.max(0.35, slot.cooldownMult * 0.9);
     }
   } else if (evo.id === 'combo_superconductor') {
     kitten.stats.comboDmgMult *= 1.6;
@@ -473,7 +473,7 @@ export function applyApexEvolution(kitten: KittenState, evo: ApexEvolutionDef): 
     kitten.stats.comboDmgMult *= 1.5;
   } else if (evo.id === 'combo_purr_reactor') {
     kitten.stats.comboDmgMult *= 1.45;
-    kitten.stats.comboCdrRefund += 0.7;
+    kitten.stats.comboCdrRefund += 0.5;
   } else if (evo.id === 'shot_gatling_beans') {
     kitten.basicShotMods.gatlingApex = true;
     kitten.stats.attackSpeed *= 1.6;
