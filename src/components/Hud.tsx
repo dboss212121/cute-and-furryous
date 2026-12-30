@@ -1,0 +1,356 @@
+import React, { useRef, useState } from 'react';
+import { Copy, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock } from 'lucide-react';
+import { getEraDef } from '../game/eras';
+import { POWER_DEFS } from '../game/powers';
+import { TOWER_DEFS, TOWER_LIST } from '../game/towers';
+import type { GameState, KittenState, TowerId } from '../game/types';
+
+interface HudProps {
+  state: GameState;
+  localKitten: KittenState;
+  roomCode: string;
+  muted: boolean;
+  selectedTowerType: TowerId | null;
+  onSelectTowerType: (id: TowerId | null) => void;
+  onToggleMute: () => void;
+  onOpenUpgrades: (tab: 'draft' | 'apex' | 'train') => void;
+  onReadyNap: () => void;
+  onCastPower: (slot: 0 | 1) => void;
+  onMoveInput: (dx: number, dy: number) => void;
+  onCopyInvite: () => void;
+  onExportSave: () => void;
+  onLeaveToLobby: () => void;
+}
+
+export const Hud: React.FC<HudProps> = ({
+  state,
+  localKitten,
+  roomCode,
+  muted,
+  selectedTowerType,
+  onSelectTowerType,
+  onToggleMute,
+  onOpenUpgrades,
+  onReadyNap,
+  onCastPower,
+  onMoveInput,
+  onCopyInvite,
+  onExportSave,
+  onLeaveToLobby,
+}) => {
+  const eraDef = getEraDef(state.era);
+  const readyCount = state.kittens.filter((k) => k.readyForNap).length;
+  const totalPlayers = state.kittens.length;
+  const draftCount = localKitten.pendingDrafts.length;
+  const hasApex = localKitten.apexUnlockedTier > 0;
+  const hpFrac = Math.max(0, state.houseHp / Math.max(1, state.houseMaxHp));
+  const xpFrac = Math.min(1, localKitten.xp / Math.max(1, localKitten.xpToNext));
+
+  // Virtual thumbstick state
+  const stickBaseRef = useRef<HTMLDivElement | null>(null);
+  const [stickPos, setStickPos] = useState({ x: 0, y: 0, active: false });
+  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleStickStart = (e: React.PointerEvent) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = stickBaseRef.current?.getBoundingClientRect();
+    const ox = rect ? rect.left + rect.width / 2 : e.clientX;
+    const oy = rect ? rect.top + rect.height / 2 : e.clientY;
+    touchOriginRef.current = { x: ox, y: oy };
+    handleStickMove(e);
+  };
+
+  const handleStickMove = (e: React.PointerEvent) => {
+    if (!touchOriginRef.current) return;
+    const maxR = 38;
+    const dx = e.clientX - touchOriginRef.current.x;
+    const dy = e.clientY - touchOriginRef.current.y;
+    const d = Math.hypot(dx, dy);
+    const clamped = Math.min(maxR, d);
+    const nx = d > 1 ? (dx / d) * clamped : 0;
+    const ny = d > 1 ? (dy / d) * clamped : 0;
+    setStickPos({ x: nx, y: ny, active: true });
+    onMoveInput(nx / maxR, ny / maxR);
+  };
+
+  const handleStickEnd = () => {
+    touchOriginRef.current = null;
+    setStickPos({ x: 0, y: 0, active: false });
+    onMoveInput(0, 0);
+  };
+
+  const p0 = POWER_DEFS[localKitten.powers[0].id];
+  const p1 = POWER_DEFS[localKitten.powers[1].id];
+  const cd0 = localKitten.powers[0].cooldownRemaining;
+  const cd1 = localKitten.powers[1].cooldownRemaining;
+  const maxCd0 = p0.baseCooldown * localKitten.powers[0].cooldownMult;
+  const maxCd1 = p1.baseCooldown * localKitten.powers[1].cooldownMult;
+
+  return (
+    <>
+      {/* TOP COMPACT BAR */}
+      <div className="fixed top-0 left-0 right-0 z-20 pointer-events-none p-1.5 sm:p-2">
+        <div className="mx-auto max-w-5xl flex items-center justify-between gap-1.5 flex-wrap pointer-events-auto">
+          {/* Left: Era / Round / House HP */}
+          <div className="flex items-center gap-2 rounded-xl bg-slate-950/85 backdrop-blur border border-white/15 px-2.5 py-1 shadow-lg">
+            <div>
+              <div className="text-[10px] font-black text-amber-300 leading-none">
+                R{state.round}/{state.maxRound} • E{state.era}
+              </div>
+              <div className="text-[9px] text-white/70 truncate max-w-[110px]">{eraDef.name}</div>
+            </div>
+            <div className="w-20 sm:w-28">
+              <div className="flex justify-between text-[9px] font-bold">
+                <span>HP</span>
+                <span>{Math.ceil(state.houseHp)}/{state.houseMaxHp}</span>
+              </div>
+              <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className={`h-full transition-all ${
+                    hpFrac > 0.5 ? 'bg-emerald-400' : hpFrac > 0.25 ? 'bg-amber-400' : 'bg-rose-500'
+                  }`}
+                  style={{ width: `${hpFrac * 100}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Center: Gold + Kitten Level/XP */}
+          <div className="flex items-center gap-2 rounded-xl bg-slate-950/85 backdrop-blur border border-white/15 px-2.5 py-1 shadow-lg">
+            <div className="text-xs font-black text-amber-300">🪙 {state.houseGold}g</div>
+            <div className="h-4 w-px bg-white/15" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-black text-cyan-300">Lv{localKitten.level}</span>
+              <div className="w-14 sm:w-20 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div className="h-full bg-cyan-400" style={{ width: `${xpFrac * 100}%` }} />
+              </div>
+              <span className="text-[10px] font-bold text-purple-200">{localKitten.bankedXp}xp</span>
+            </div>
+          </div>
+
+          {/* Right: Room Code + Controls */}
+          <div className="flex items-center gap-1">
+            {roomCode && (
+              <button
+                onClick={onCopyInvite}
+                className="rounded-xl bg-pink-600/85 hover:bg-pink-500 border border-pink-300/40 px-2 py-1.5 text-[10px] font-black flex items-center gap-1 shadow"
+                title="Copy Co-op Invite Link"
+              >
+                <Copy className="w-3 h-3" /> {roomCode}
+              </button>
+            )}
+            <button
+              onClick={onExportSave}
+              className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
+              title="Copy Save Code"
+            >
+              <Save className="w-3.5 h-3.5 text-emerald-300" />
+            </button>
+            <button
+              onClick={onToggleMute}
+              className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
+              title={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-300" /> : <Volume2 className="w-3.5 h-3.5 text-amber-200" />}
+            </button>
+            <button
+              onClick={onLeaveToLobby}
+              className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
+              title="Back to Lobby"
+            >
+              <Home className="w-3.5 h-3.5 text-white/80" />
+            </button>
+          </div>
+        </div>
+
+        {/* Era / Boss banners */}
+        {state.eraBannerTimer > 0 && (
+          <div className="mx-auto mt-2 max-w-md rounded-xl bg-amber-500/95 text-slate-950 px-3 py-1.5 text-center text-xs font-black shadow-xl animate-bounce">
+            🏡 {state.eraBannerText}
+          </div>
+        )}
+        {state.bossBannerTimer > 0 && (
+          <div className="mx-auto mt-2 max-w-md rounded-xl bg-rose-600/95 text-white px-3 py-1.5 text-center text-xs font-black shadow-xl border-2 border-amber-300">
+            ⚠️ BOSS INCOMING: {state.bossBannerName.toUpperCase()}!
+          </div>
+        )}
+      </div>
+
+      {/* DAY PHASE BOTTOM DOCK: Towers + Upgrade Shop + Cat Nap! */}
+      {state.phase === 'day' && (
+        <div className="fixed bottom-0 left-0 right-0 z-20 p-1.5 sm:p-2 pointer-events-none">
+          <div className="mx-auto max-w-4xl flex flex-col gap-1.5 pointer-events-auto">
+            {/* Action pills */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={() => onOpenUpgrades(draftCount > 0 ? 'draft' : hasApex ? 'apex' : 'train')}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-lg border active:scale-95 ${
+                    draftCount > 0
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-200 animate-pulse'
+                      : hasApex
+                      ? 'bg-purple-600 text-white border-amber-300'
+                      : 'bg-slate-900/90 text-amber-200 border-white/20'
+                  }`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {draftCount > 0
+                    ? `Pick Upgrade! (${draftCount})`
+                    : hasApex
+                    ? 'Apex & XP Shop'
+                    : 'XP Training'}
+                </button>
+                {selectedTowerType && (
+                  <button
+                    onClick={() => onSelectTowerType(null)}
+                    className="rounded-xl bg-slate-800/90 border border-white/20 px-2.5 py-1.5 text-[11px] font-bold text-rose-200"
+                  >
+                    Cancel Build ✕
+                  </button>
+                )}
+              </div>
+
+              <button
+                onClick={onReadyNap}
+                className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-black flex items-center gap-1.5 shadow-xl border-2 active:scale-95 ${
+                  localKitten.readyForNap
+                    ? 'bg-indigo-500 text-white border-indigo-200'
+                    : 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 border-amber-100'
+                }`}
+              >
+                <Moon className="w-4 h-4 fill-current" />
+                {totalPlayers > 1
+                  ? `Cat Nap! (${readyCount}/${totalPlayers})`
+                  : 'Cat Nap! (Start Night)'}
+              </button>
+            </div>
+
+            {/* Horizontal scrollable Tower build bar */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1 rounded-2xl bg-slate-950/88 backdrop-blur border border-white/15 p-1.5 shadow-2xl">
+              {TOWER_LIST.map((tid) => {
+                const def = TOWER_DEFS[tid];
+                const unlocked = state.round >= def.unlockRound;
+                const affordable = state.houseGold >= def.cost;
+                const selected = selectedTowerType === tid;
+                return (
+                  <button
+                    key={tid}
+                    disabled={!unlocked}
+                    onClick={() => onSelectTowerType(selected ? null : tid)}
+                    className={`shrink-0 rounded-xl px-2.5 py-1.5 border text-left transition-all active:scale-95 min-w-[78px] ${
+                      !unlocked
+                        ? 'bg-black/30 border-white/10 opacity-50'
+                        : selected
+                        ? 'bg-amber-500/35 border-amber-300 shadow-lg'
+                        : affordable
+                        ? 'bg-white/10 border-white/15 hover:bg-white/15'
+                        : 'bg-white/5 border-rose-500/30 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-base leading-none">{unlocked ? def.icon : '🔒'}</span>
+                      <span className={`text-[10px] font-black ${affordable && unlocked ? 'text-amber-300' : 'text-white/60'}`}>
+                        {unlocked ? `${def.cost}g` : `R${def.unlockRound}`}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-bold text-white/90 mt-0.5 truncate max-w-[74px]">
+                      {def.shortName}
+                    </div>
+                    {!unlocked && (
+                      <div className="flex items-center gap-0.5 text-[8.5px] text-amber-200/70">
+                        <Lock className="w-2.5 h-2.5" /> Locked
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NIGHT PHASE: Virtual Thumbstick + 2 Cooldown Power Buttons */}
+      {state.phase === 'night' && (
+        <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none p-3 flex items-end justify-between">
+          {/* Virtual Thumbstick (bottom-left) */}
+          <div
+            ref={stickBaseRef}
+            onPointerDown={handleStickStart}
+            onPointerMove={handleStickMove}
+            onPointerUp={handleStickEnd}
+            onPointerCancel={handleStickEnd}
+            className="pointer-events-auto relative w-24 h-24 rounded-full bg-white/10 border-2 border-white/25 backdrop-blur-sm touch-none flex items-center justify-center shadow-lg"
+          >
+            <div
+              className={`w-11 h-11 rounded-full border-2 shadow-inner transition-colors ${
+                stickPos.active
+                  ? 'bg-amber-400/80 border-white'
+                  : 'bg-white/25 border-white/40'
+              }`}
+              style={{
+                transform: `translate(${stickPos.x}px, ${stickPos.y}px)`,
+              }}
+            />
+            <span className="sr-only">Move Kitten</span>
+          </div>
+
+          {/* Wave progress pill */}
+          <div className="hidden sm:flex items-center gap-2 rounded-full bg-slate-950/75 border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-100">
+            <span>Night {state.round}</span>
+            <span>•</span>
+            <span>{state.enemies.length + state.spawnQueue.length} critters left</span>
+          </div>
+
+          {/* 2 Cooldown Power Buttons (bottom-right) */}
+          <div className="pointer-events-auto flex items-center gap-2.5">
+            {[
+              { slot: 0 as const, def: p0, cd: cd0, maxCd: maxCd0, keyLabel: '1', evolved: Boolean(localKitten.powers[0].evolvedId) },
+              { slot: 1 as const, def: p1, cd: cd1, maxCd: maxCd1, keyLabel: '2', evolved: Boolean(localKitten.powers[1].evolvedId) },
+            ].map(({ slot, def, cd, maxCd, keyLabel, evolved }) => {
+              const ready = cd <= 0 && !localKitten.downed;
+              const frac = maxCd > 0 ? Math.min(1, cd / maxCd) : 0;
+              return (
+                <button
+                  key={slot}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    onCastPower(slot);
+                  }}
+                  disabled={!ready}
+                  className={`relative w-[72px] h-[72px] sm:w-[82px] sm:h-[78px] rounded-2xl border-2 flex flex-col items-center justify-center shadow-xl overflow-hidden active:scale-90 transition-transform ${
+                    ready
+                      ? evolved
+                        ? 'border-amber-300 shadow-amber-400/40'
+                        : 'border-white/80'
+                      : 'border-white/25 opacity-85'
+                  }`}
+                  style={{
+                    backgroundColor: ready ? def.color : '#1e293b',
+                  }}
+                >
+                  {/* Cooldown wipe overlay */}
+                  {!ready && (
+                    <div
+                      className="absolute bottom-0 left-0 right-0 bg-black/65"
+                      style={{ height: `${frac * 100}%` }}
+                    />
+                  )}
+                  <span className="text-2xl relative z-10 leading-none">{def.icon}</span>
+                  <span className="text-[8.5px] font-black relative z-10 text-slate-950 bg-white/85 px-1 rounded mt-0.5 leading-tight whitespace-nowrap">
+                    {ready ? def.shortName : `${cd.toFixed(1)}s`}
+                  </span>
+                  <span className="hidden sm:block absolute top-0.5 right-0.5 z-10 text-[9px] font-black text-white bg-black/55 px-1 rounded">
+                    {keyLabel}
+                  </span>
+                  {evolved && (
+                    <span className="absolute top-0.5 left-1 z-10 text-[9px]">👑</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
