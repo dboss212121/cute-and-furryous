@@ -397,3 +397,350 @@ export function getTowerSprite(type: TowerId, fusionColor: string | null): HTMLC
   };
   return bake(key, grid, palette, 2.5);
 }
+
+export type SceneryId =
+  | 'pine_tree'
+  | 'oak_tree'
+  | 'boulder'
+  | 'campfire'
+  | 'wildflower'
+  | 'dumpster'
+  | 'crate'
+  | 'trashbag'
+  | 'streetlamp'
+  | 'retro_car_red'
+  | 'retro_car_teal'
+  | 'shopping_cart'
+  | 'bookshelf'
+  | 'window_moon'
+  | 'floor_lamp'
+  | 'radiator'
+  | 'monstera'
+  | 'apple_tree'
+  | 'hedge'
+  | 'flowerbed'
+  | 'mailbox'
+  | 'birdbath';
+
+const SCENERY_GRIDS: Record<SceneryId, string[]> = {
+  pine_tree: [
+    '.......OO.......',
+    '......OGGO......',
+    '.....OGLLGO.....',
+    '....OGGGGLGO....',
+    '...OOGGDDGGOO...',
+    '.....OGGGGO.....',
+    '....OGGLLGGO....',
+    '...OGGGGGGGOO...',
+    '..OOGGDDDDGGOO..',
+    '....OGGLLGGO....',
+    '...OGGGGGGGGO...',
+    '..OGGGDDDDGGGO..',
+    '.OOGGDDDDDDGGOO.',
+    '..OOOOOOOOOOOO..',
+    '......OBBO......',
+    '......OBBO......',
+    '......OOOO......',
+  ],
+  oak_tree: [
+    '....OOOOOOOO....',
+    '..OOGGGLLGGGOO..',
+    '.OGGGLLLLLLGGGO.',
+    'OGGGLLGGGGLLGGGO',
+    'OGGGGGGGGGGGGGGO',
+    'OGGDDGGGGGGDDGGO',
+    'OGDDDDGGGGDDDDGO',
+    '.OODDDDGGDDDDOO.',
+    '..OODDDDDDDDOO..',
+    '...OOOOOOOOOO...',
+    '.....OBBBBO.....',
+    '.....OBSSBO.....',
+    '.....OBBBBO.....',
+    '....OOBBBBBO....',
+    '....OOOOOOOO....',
+  ],
+  boulder: [
+    '................',
+    '.....OOOOOO.....',
+    '...OOSSWWSSOO...',
+    '..OSSWWWWWWSSO..',
+    '.OSSWWWWSSSSSSO.',
+    '.OSSSSSSGGSSSSO.',
+    '.OSSSSSSDDDDDSO.',
+    '.OODDDDDDDDDDOO.',
+    '..OOOOOOOOOOOO..',
+  ],
+  campfire: [
+    '.......YY.......',
+    '......YOOY......',
+    '.....YOYYOY.....',
+    '....YRYYYYRY....',
+    '....YRYRRYRY....',
+    '.....RRRRRR.....',
+    '..OOBBDDDDbBOO..',
+    '.OBBDDDDDDDDBBO.',
+    '.OO..OOBBOO..OO.',
+  ],
+  wildflower: [
+    '................',
+    '...RR......YY...',
+    '..RYYR....YWWY..',
+    '...RR..GG..YY...',
+    '....G..GG..G....',
+    '...GGGG..GGGG...',
+    '....GG....GG....',
+  ],
+  dumpster: [
+    '.OOOOOOOOOOOOOO.',
+    'OSSSDDDDDDDDDSOO',
+    'OSSSSSSSSSSSSSSO',
+    'OGGGGGGGGGGGGGGO',
+    'OGDDGGGGGGGGDDGO',
+    'OGDDGGGGGGGGDDGO',
+    'OGGGGGGGGGGGGGGO',
+    'OGGGGGGGGGGGGGGO',
+    'ODDDDDDDDDDDDDDO',
+    '.OOSOOOOOOOOOOS.',
+  ],
+  crate: [
+    '.OOOOOOOOOOOO.',
+    'OBTTTTTTTTTTBO',
+    'OTBTTTTTTTTBTO',
+    'OTTBTTTTTTBTTO',
+    'OTTTBTTTTBTTTO',
+    'OTTTTBTTBTTTTO',
+    'OTTTTTBBTTTTTO',
+    'OTTTTBTTBTTTTO',
+    'OTTTBTTTTBTTTO',
+    'OTTBTTTTTTBTTO',
+    'OTBTTTTTTTTBTO',
+    'OBBBBBBBBBBBBO',
+    '.OOOOOOOOOOOO.',
+  ],
+  trashbag: [
+    '......OOOO......',
+    '.....OSSSSO.....',
+    '......OOOO......',
+    '....OODDDDOO....',
+    '...ODDSSDDDDO...',
+    '..ODDSDDDDDDDO..',
+    '..ODDDDDDDDDDO..',
+    '..OODDDDDDDDOO..',
+    '...OOOOOOOOOO...',
+  ],
+  streetlamp: [
+    '.....OOOOOO.....',
+    '....OYYYYYYO....',
+    '...OYWWWWWWYO...',
+    '...OYYYYYYYYO...',
+    '....OOOOOOOO....',
+    '.......SS.......',
+    '.......SS.......',
+    '.......SS.......',
+    '.......SS.......',
+    '.......SS.......',
+    '.......SS.......',
+    '.......SS.......',
+    '......OSSO......',
+    '.....OSSSSO.....',
+    '.....OOOOOO.....',
+  ],
+  retro_car_red: [
+    '....OOOOOOOOOO....',
+    '...OBBBBBBBBBBO...',
+    '..OBSSWWWWWWSSBO..',
+    '.OBBSSWWWWWWSSBBO.',
+    'OBBBBBBBBBBBBBBBBO',
+    'OBRRBBBBBBBBBBYYBO',
+    'OBBBBBBBBBBBBBBBBO',
+    'OODDDDOOOOOODDDDOO',
+    '.OSSSSO....OSSSSO.',
+    '..OOOO......OOOO..',
+  ],
+  retro_car_teal: [
+    '....OOOOOOOOOO....',
+    '...OBBBBBBBBBBO...',
+    '..OBSSWWWWWWSSBO..',
+    '.OBBSSWWWWWWSSBBO.',
+    'OBBBBBBBBBBBBBBBBO',
+    'OBRRBBBBBBBBBBYYBO',
+    'OBBBBBBBBBBBBBBBBO',
+    'OODDDDOOOOOODDDDOO',
+    '.OSSSSO....OSSSSO.',
+    '..OOOO......OOOO..',
+  ],
+  shopping_cart: [
+    'OO..............',
+    '.O.OOOOOOOOOOOO.',
+    '.OOSSSSSSSSSSSO.',
+    '..O.S.S.S.S.S.O.',
+    '..OSSSSSSSSSSSO.',
+    '..O.S.S.S.S.S.O.',
+    '..OOOOOOOOOOOOO.',
+    '...O........O...',
+    '..OSSO....OSSO..',
+    '...OO......OO...',
+  ],
+  bookshelf: [
+    '.OOOOOOOOOOOOOO.',
+    'OBBBBBBBBBBBBBBO',
+    'OBRRYYGGCCBBPPBO',
+    'OBRRYYGGCCBBPPBO',
+    'OBDDDDDDDDDDDDBO',
+    'OBCCPPYYBBRRGGBO',
+    'OBCCPPYYBBRRGGBO',
+    'OBDDDDDDDDDDDDBO',
+    'OBYYBBPPRRGGCCBO',
+    'OBYYBBPPRRGGCCBO',
+    'OBBBBBBBBBBBBBBO',
+    '.OOOOOOOOOOOOOO.',
+  ],
+  window_moon: [
+    'OOOOOOOOOOOOOOOO',
+    'OCCCCCCCCCCCCCCo',
+    'OCDDDDDDDDDDDDCo',
+    'OCDDSSDDYYDDDDCo',
+    'OCDDDDDDYYDDDDCo',
+    'OCDDDDDDDDDDDDCo',
+    'OCSSSSSSSSSSSSCo',
+    'OCDDDDDDDDDDDDCo',
+    'OCDDDDDDDDDDDDCo',
+    'OOOOOOOOOOOOOOOO',
+  ],
+  floor_lamp: [
+    '....OOOOOOOO....',
+    '...OYYYYYYYYO...',
+    '..OYYWWWWWWYYO..',
+    '.OYYYYYYYYYYYYO.',
+    '..OOOOOOOOOOOO..',
+    '.......BB.......',
+    '.......BB.......',
+    '.......BB.......',
+    '.......BB.......',
+    '.......BB.......',
+    '......OBBO......',
+    '.....OBBBBO.....',
+    '.....OOOOOO.....',
+  ],
+  radiator: [
+    'OOOOOOOOOOOOOOOO',
+    'OSWSSWSSWSSWSSWO',
+    'OSWSSWSSWSSWSSWO',
+    'OSWSSWSSWSSWSSWO',
+    'OSWSSWSSWSSWSSWO',
+    'OSWSSWSSWSSWSSWO',
+    'OSWSSWSSWSSWSSWO',
+    'OOOOOOOOOOOOOOOO',
+    '..OO........OO..',
+  ],
+  monstera: [
+    '....GG....GG....',
+    '..GGLLGGGGLLGG..',
+    '.GGLLGG..GGLLGG.',
+    '.GGGG..GG..GGGG.',
+    '...GG.GLLG.GG...',
+    '.....OOTTOO.....',
+    '....OTTTTTTO....',
+    '....OTTTTTTO....',
+    '.....OOTTOO.....',
+    '.....OOOOOO.....',
+  ],
+  apple_tree: [
+    '....OOOOOOOO....',
+    '..OOGGGLLGGGOO..',
+    '.OGGGRRLLLLGGGO.',
+    'OGGGLLGGGGLLRRGO',
+    'OGGGGGGRRGGGGGGO',
+    'OGGDDGGGGGGDDGGO',
+    'OGRRDDDGGGGDDDGO',
+    '.OODDDDGGDDDDOO.',
+    '..OODDDDDDDDOO..',
+    '...OOOOOOOOOO...',
+    '.....OBBBBO.....',
+    '.....OBSSBO.....',
+    '....OOBBBBBO....',
+    '....OOOOOOOO....',
+  ],
+  hedge: [
+    '..OOOOOOOOOOOO..',
+    '.OGGLLGGGGLLGGO.',
+    'OGGLLGGGGGGLLGGO',
+    'OGGGGGGGGGGGGGGO',
+    'ODGGGGGGGGGGGGDO',
+    'ODDDDDDDDDDDDDDO',
+    '.OOOOOOOOOOOOOO.',
+  ],
+  flowerbed: [
+    '.OOTTTTTTTTTTOO.',
+    'OTRRYYPPWWYYRRT0',
+    'OTYYRRWWPPYYRRTO',
+    'OTGGGGGGGGGGGGTO',
+    '.OOTTTTTTTTTTOO.',
+  ],
+  mailbox: [
+    '....OOOOOO......',
+    '...OSSWWSSO.....',
+    '..OSSSSSSSSO....',
+    '..OSSSSSSSSO....',
+    '..OSSSSSSSRRO...',
+    '..OSSSSSSSSO....',
+    '..OOOOOOOOOO....',
+    '......BB........',
+    '......BB........',
+    '......BB........',
+    '......BB........',
+    '.....OOBO.......',
+  ],
+  birdbath: [
+    '...OOOOOOOOOO...',
+    '..OWWCCCCCCWWO..',
+    '.OWWCCCCCCCCWWO.',
+    '..OSSSSSSSSSSO..',
+    '....OOSSSSOO....',
+    '......SSSS......',
+    '......SSSS......',
+    '.....OSSSSO.....',
+    '....OSSSSSSO....',
+    '....OOOOOOOO....',
+  ],
+};
+
+export function getScenerySprite(id: SceneryId): HTMLCanvasElement {
+  const key = `sc_${id}`;
+  const grid = SCENERY_GRIDS[id];
+  const palette: Record<string, string> = {
+    O: '#140f1f',
+    o: '#cbd5e1',
+    '0': '#140f1f',
+    G: id === 'dumpster' ? '#15803d' : id === 'bookshelf' ? '#22c55e' : '#16a34a',
+    L: '#4ade80',
+    D:
+      id === 'boulder' || id === 'dumpster' || id === 'trashbag' || id === 'retro_car_red' || id === 'retro_car_teal'
+        ? '#334155'
+        : id === 'window_moon'
+        ? '#1e1b4b'
+        : id === 'bookshelf' || id === 'campfire'
+        ? '#451a03'
+        : '#14532d',
+    B:
+      id === 'retro_car_red'
+        ? '#dc2626'
+        : id === 'retro_car_teal'
+        ? '#0d9488'
+        : id === 'bookshelf'
+        ? '#92400e'
+        : id === 'campfire'
+        ? '#78350f'
+        : '#78350f',
+    b: '#78350f',
+    T: id === 'crate' || id === 'flowerbed' ? '#d97706' : '#c2410c',
+    S: id === 'oak_tree' || id === 'apple_tree' ? '#451a03' : '#94a3b8',
+    W: '#f8fafc',
+    Y: '#facc15',
+    R: '#ef4444',
+    P: '#f472b6',
+    C: id === 'window_moon' ? '#64748b' : '#38bdf8',
+  };
+  return bake(key, grid, palette, 3);
+}
+

@@ -160,7 +160,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
   },
 ];
 
-export const STAT_TRAIN_BASE_COST = 28;
+export const STAT_TRAIN_BASE_COST = 32;
 
 export function getStatTrainCost(
   stat: 'dmg' | 'hp' | 'haste' | 'combo',

@@ -62,6 +62,7 @@ export default function App() {
     }
   });
   const lastComicRoundRef = useRef(-1);
+  const lastAutoUpgradeRoundRef = useRef(-1);
 
   const initialJoinCode =
     typeof window !== 'undefined'
@@ -221,6 +222,7 @@ export default function App() {
     setUiState({ ...eng.state });
     setInGame(true);
     lastSavedRoundRef.current = -1;
+    lastAutoUpgradeRoundRef.current = -1;
   };
 
   const continueSave = (customSave?: SavePayload) => {
@@ -241,6 +243,7 @@ export default function App() {
     setUiState({ ...eng.state });
     setInGame(true);
     lastSavedRoundRef.current = eng.state.round;
+    lastAutoUpgradeRoundRef.current = -1;
   };
 
   const handleImportSaveCode = (code: string): boolean => {
@@ -310,6 +313,11 @@ export default function App() {
     setSelectedTowerType(null);
     setSelectedTowerUid(null);
     setUpgradeOpen(false);
+    setHelpOpen(false);
+    setActiveComic(null);
+    setActiveTip(null);
+    lastAutoUpgradeRoundRef.current = -1;
+    lastComicRoundRef.current = -1;
   };
 
   // Keyboard controls for desktop
@@ -376,6 +384,25 @@ export default function App() {
       setActiveComic(getComicForRound(uiState.round, kName));
     }
   }, [inGame, uiState?.phase, uiState?.round, autoComics, localId]);
+
+  // Auto-open Free Upgrade (or Boss Evolve) popup on entering a new Day after clearing a round!
+  useEffect(() => {
+    if (!inGame || !uiState || uiState.phase !== 'day') return;
+    if (uiState.round <= 1) return;
+    if (activeComic || upgradeOpen || helpOpen) return;
+    if (lastAutoUpgradeRoundRef.current === uiState.round) return;
+    const lk = uiState.kittens.find((k) => k.id === localId) ?? uiState.kittens[0];
+    if (!lk) return;
+    if (lk.pendingDrafts.length > 0) {
+      lastAutoUpgradeRoundRef.current = uiState.round;
+      setUpgradeTab('draft');
+      setUpgradeOpen(true);
+    } else if ((lk.bossEvolvesAvailable ?? 0) > 0) {
+      lastAutoUpgradeRoundRef.current = uiState.round;
+      setUpgradeTab('apex');
+      setUpgradeOpen(true);
+    }
+  }, [inGame, uiState?.phase, uiState?.round, activeComic, upgradeOpen, helpOpen, localId]);
 
   // Show contextual coaching tips once comic/modals are closed (never stacked!)
   useEffect(() => {
@@ -655,9 +682,17 @@ export default function App() {
           kitten={localKitten}
           onChangeTab={setUpgradeTab}
           onClose={() => setUpgradeOpen(false)}
-          onPickDraft={(draftIndex, cardId) =>
-            sendAction({ type: 'pick_draft', playerId: localId, draftIndex, cardId })
-          }
+          onPickDraft={(draftIndex, cardId) => {
+            const draftsBefore = localKitten.pendingDrafts.length;
+            sendAction({ type: 'pick_draft', playerId: localId, draftIndex, cardId });
+            if (draftsBefore <= 1) {
+              if ((localKitten.bossEvolvesAvailable ?? 0) > 0) {
+                setUpgradeTab('apex');
+              } else {
+                setUpgradeOpen(false);
+              }
+            }
+          }}
           onBuyApex={(apexId) => sendAction({ type: 'buy_apex', playerId: localId, apexId })}
           onTrainStat={(stat) => sendAction({ type: 'train_stat', playerId: localId, stat })}
         />

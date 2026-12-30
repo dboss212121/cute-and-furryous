@@ -21,7 +21,7 @@ export const TIP_CONTENT: Record<TipId, { icon: string; title: string; body: str
   night1_fight: {
     icon: '⚡',
     title: 'Night Combat Controls',
-    body: 'Move with the bottom-left Thumbstick (or WASD/Arrows). Your kitten AUTO-FIRES basic paw-shots at nearby critters — tap the 2 bottom-right Power buttons (or keys 1 / 2) to unleash big status combos!',
+    body: 'Press & drag ANYWHERE on the screen to move (Vampire Survivors style!) — or use WASD/Arrows. Your kitten AUTO-FIRES basic paw-shots — tap the 2 Power buttons (or keys 1 / 2) for big combos!',
     cta: 'Meow! Got it!',
   },
   day2_upgrades: {
@@ -152,7 +152,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({ open, onClose })
             </div>
             <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
               <div className="font-black text-cyan-300 mb-0.5">🕹️ Mobile &amp; Desktop Controls</div>
-              <p>Move with the left Thumbstick (or <strong>WASD / Arrows</strong>). Basic paw-shots <strong>auto-fire</strong>! Tap your 2 Power buttons (or <strong>1 / 2</strong>) for big cooldown attacks.</p>
+              <p><strong>Hold &amp; drag anywhere</strong> on screen to move (Vampire Survivors style!) — or use <strong>WASD / Arrows</strong>. Basic paw-shots <strong>auto-fire</strong>! Tap your 2 Power buttons (or <strong>1 / 2</strong>) for big cooldown attacks.</p>
             </div>
             <div className="rounded-xl bg-white/5 border border-white/10 p-2.5">
               <div className="font-black text-pink-300 mb-0.5">🛡️ Countering Tough Critters</div>

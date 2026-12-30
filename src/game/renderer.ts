@@ -3,7 +3,7 @@ import { ENEMY_DEFS } from './enemies';
 import { getEraDef } from './eras';
 import { canPlaceTower } from './pathfinding';
 import { POWER_DEFS } from './powers';
-import { getEnemySprite, getKittenSprite, getTowerSprite } from './sprites';
+import { getEnemySprite, getKittenSprite, getScenerySprite, getTowerSprite, type SceneryId } from './sprites';
 import { getTowerComputedStats, getTowerUpgradeCost, TOWER_DEFS, TOWER_FUSIONS } from './towers';
 import type {
   EnemyState,
@@ -79,6 +79,9 @@ export function renderGame(
   bgGrad.addColorStop(1, eraDef.theme.bg);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Rich 16-bit Era scenery framing the playable arena!
+  drawEraScenery(ctx, state, canvasW, canvasH, t, now);
 
   // Subtle decorative stars/fireflies in outer margin at night
   if (state.phase === 'night' || state.phase === 'nap') {
@@ -383,6 +386,169 @@ export function renderGame(
     ctx.fillStyle = f.color;
     ctx.fillText(f.text, f.x, f.y);
     ctx.restore();
+  }
+
+  ctx.restore();
+}
+
+function drawEraScenery(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  canvasW: number,
+  canvasH: number,
+  t: WorldTransform,
+  now: number
+) {
+  const arenaX = t.offsetX - 18 * t.scale;
+  const arenaY = t.offsetY - 18 * t.scale;
+  const arenaR = t.offsetX + (t.worldW + 18) * t.scale;
+  const arenaB = t.offsetY + (t.worldH + 18) * t.scale;
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // Era-specific outer ground texture
+  if (state.era === 1 || state.era === 4) {
+    const bh = 22;
+    const bw = 44;
+    ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+    ctx.lineWidth = 1.5;
+    for (let y = 0; y < canvasH; y += bh) {
+      const off = (Math.floor(y / bh) % 2) * (bw / 2);
+      for (let x = -bw; x < canvasW + bw; x += bw) {
+        const h = tileHash(x, y, state.era);
+        if (h > 0.62) {
+          ctx.fillStyle = state.era === 1 ? 'rgba(120, 72, 48, 0.18)' : 'rgba(71, 85, 105, 0.22)';
+          ctx.fillRect(x + off, y, bw, bh);
+        }
+        ctx.strokeRect(x + off, y, bw, bh);
+      }
+    }
+  } else if (state.era === 2 || state.era === 5) {
+    for (let i = 0; i < 75; i++) {
+      const gx = tileHash(i, 1, state.era) * canvasW;
+      const gy = tileHash(i, 2, state.era) * canvasH;
+      if (gx > arenaX && gx < arenaR && gy > arenaY && gy < arenaB) continue;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(74, 222, 128, 0.22)' : 'rgba(21, 128, 61, 0.28)';
+      ctx.fillRect(Math.round(gx), Math.round(gy), 4, 8);
+      ctx.fillRect(Math.round(gx + 5), Math.round(gy + 2), 4, 6);
+    }
+    if (state.era === 2) {
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.4)';
+      ctx.beginPath();
+      ctx.ellipse(arenaX * 0.45, canvasH * 0.72, Math.max(28, arenaX * 0.52), 24, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.4)';
+      const sh = Math.sin(now * 2.5) * 6;
+      ctx.fillRect(arenaX * 0.3 + sh, canvasH * 0.71, 18, 3);
+      ctx.fillRect(arenaX * 0.48 - sh, canvasH * 0.73, 14, 3);
+    }
+  } else if (state.era === 3) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+    for (let y = 70; y < canvasH - 70; y += 72) {
+      if (arenaX > 50) ctx.fillRect(10, y, Math.min(90, arenaX - 24), 4);
+      if (canvasW - arenaR > 50) ctx.fillRect(arenaR + 14, y, Math.min(90, canvasW - arenaR - 24), 4);
+    }
+  }
+
+  const place = (id: SceneryId, x: number, y: number, scale = 1.15, glowColor?: string) => {
+    const spr = getScenerySprite(id);
+    const w = spr.width * scale;
+    const h = spr.height * scale;
+    if (x + w * 0.3 > arenaX && x - w * 0.3 < arenaR && y + h * 0.3 > arenaY && y - h * 0.3 < arenaB) {
+      return;
+    }
+    if (glowColor) {
+      const pulse = 0.24 + Math.sin(now * 4 + x) * 0.06;
+      const g = ctx.createRadialGradient(x, y - h * 0.2, 4, x, y - h * 0.2, w * 1.45);
+      g.addColorStop(0, hexAlpha(glowColor, state.phase === 'night' ? pulse * 1.9 : pulse * 0.7));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y - h * 0.2, w * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(Math.round(x - w * 0.38), Math.round(y + h * 0.35), Math.round(w * 0.76), 7);
+    ctx.drawImage(spr, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h));
+  };
+
+  const leftW = Math.max(0, arenaX);
+  const rightX = arenaR;
+  const rightW = Math.max(0, canvasW - arenaR);
+
+  if (state.era === 1) {
+    if (leftW > 65) {
+      place('streetlamp', leftW * 0.68, canvasH * 0.22, 1.35, '#fde047');
+      place('dumpster', leftW * 0.42, canvasH * 0.44, 1.4);
+      place('trashbag', leftW * 0.7, canvasH * 0.56, 1.1);
+      place('crate', leftW * 0.45, canvasH * 0.72, 1.2);
+    }
+    if (rightW > 65) {
+      place('dumpster', rightX + rightW * 0.56, canvasH * 0.26, 1.35);
+      place('crate', rightX + rightW * 0.42, canvasH * 0.48, 1.25);
+      place('streetlamp', rightX + rightW * 0.34, canvasH * 0.68, 1.35, '#fde047');
+      place('trashbag', rightX + rightW * 0.68, canvasH * 0.75, 1.05);
+    }
+  } else if (state.era === 2) {
+    if (leftW > 55) {
+      place('pine_tree', leftW * 0.25, canvasH * 0.19, 1.65);
+      place('oak_tree', leftW * 0.66, canvasH * 0.27, 1.55);
+      place('pine_tree', leftW * 0.32, canvasH * 0.42, 1.55);
+      place('boulder', leftW * 0.72, canvasH * 0.49, 1.2);
+      place('campfire', leftW * 0.58, canvasH * 0.6, 1.25, '#fb923c');
+      place('wildflower', leftW * 0.26, canvasH * 0.66, 1.15);
+      place('oak_tree', leftW * 0.38, canvasH * 0.82, 1.5);
+      place('wildflower', leftW * 0.74, canvasH * 0.8, 1.1);
+    }
+    if (rightW > 55) {
+      place('oak_tree', rightX + rightW * 0.34, canvasH * 0.2, 1.6);
+      place('pine_tree', rightX + rightW * 0.72, canvasH * 0.26, 1.7);
+      place('wildflower', rightX + rightW * 0.28, canvasH * 0.42, 1.1);
+      place('pine_tree', rightX + rightW * 0.64, canvasH * 0.48, 1.6);
+      place('boulder', rightX + rightW * 0.34, canvasH * 0.6, 1.25);
+      place('oak_tree', rightX + rightW * 0.68, canvasH * 0.72, 1.55);
+      place('wildflower', rightX + rightW * 0.38, canvasH * 0.78, 1.2);
+    }
+  } else if (state.era === 3) {
+    if (leftW > 65) {
+      place('streetlamp', leftW * 0.74, canvasH * 0.2, 1.35, '#fde047');
+      place('retro_car_red', leftW * 0.44, canvasH * 0.36, 1.55);
+      place('shopping_cart', leftW * 0.6, canvasH * 0.56, 1.2);
+      place('retro_car_teal', leftW * 0.45, canvasH * 0.73, 1.5);
+    }
+    if (rightW > 65) {
+      place('retro_car_teal', rightX + rightW * 0.54, canvasH * 0.28, 1.55);
+      place('streetlamp', rightX + rightW * 0.28, canvasH * 0.46, 1.35, '#fde047');
+      place('retro_car_red', rightX + rightW * 0.56, canvasH * 0.64, 1.5);
+      place('shopping_cart', rightX + rightW * 0.34, canvasH * 0.78, 1.2);
+    }
+  } else if (state.era === 4) {
+    if (leftW > 65) {
+      place('window_moon', leftW * 0.48, canvasH * 0.22, 1.35, '#93c5fd');
+      place('bookshelf', leftW * 0.5, canvasH * 0.45, 1.45);
+      place('floor_lamp', leftW * 0.76, canvasH * 0.62, 1.3, '#fde047');
+      place('radiator', leftW * 0.42, canvasH * 0.76, 1.2);
+    }
+    if (rightW > 65) {
+      place('window_moon', rightX + rightW * 0.52, canvasH * 0.22, 1.35, '#93c5fd');
+      place('monstera', rightX + rightW * 0.44, canvasH * 0.44, 1.35);
+      place('bookshelf', rightX + rightW * 0.58, canvasH * 0.68, 1.4);
+      place('floor_lamp', rightX + rightW * 0.28, canvasH * 0.72, 1.3, '#fde047');
+    }
+  } else {
+    if (leftW > 50) {
+      place('apple_tree', leftW * 0.44, canvasH * 0.24, 1.55);
+      place('hedge', leftW * 0.56, canvasH * 0.44, 1.25);
+      place('flowerbed', leftW * 0.46, canvasH * 0.58, 1.25);
+      place('mailbox', leftW * 0.68, canvasH * 0.72, 1.25);
+    }
+    if (rightW > 50) {
+      place('apple_tree', rightX + rightW * 0.56, canvasH * 0.24, 1.55);
+      place('birdbath', rightX + rightW * 0.44, canvasH * 0.44, 1.3);
+      place('flowerbed', rightX + rightW * 0.56, canvasH * 0.58, 1.25);
+      place('hedge', rightX + rightW * 0.48, canvasH * 0.74, 1.25);
+    }
   }
 
   ctx.restore();

@@ -2,7 +2,7 @@ import type { FurId, StatusTag } from './types';
 
 export const TILE_SIZE = 48;
 export const SYNERGY_RADIUS_TILES = 2.65;
-export const NAP_DURATION = 2.6;
+export const NAP_DURATION = 1.25;
 export const MAX_CAMPAIGN_ROUND = 50;
 export const MAX_PLAYERS = 4;
 

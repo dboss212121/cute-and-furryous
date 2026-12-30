@@ -54,36 +54,72 @@ export const Hud: React.FC<HudProps> = ({
     (tw) => tw.level < 5 && state.houseGold >= TOWER_DEFS[tw.type].cost * [0, 1.0, 1.75, 2.8, 4.2][tw.level]
   ).length;
 
-  // Virtual thumbstick state
-  const stickBaseRef = useRef<HTMLDivElement | null>(null);
-  const [stickPos, setStickPos] = useState({ x: 0, y: 0, active: false });
-  const touchOriginRef = useRef<{ x: number; y: number } | null>(null);
+  // Vampire Survivors floating tethered joystick (press & drag anywhere!)
+  const [hasDraggedOnce, setHasDraggedOnce] = useState(false);
+  const [floatStick, setFloatStick] = useState<{
+    active: boolean;
+    ox: number;
+    oy: number;
+    kx: number;
+    ky: number;
+  }>({ active: false, ox: 0, oy: 0, kx: 0, ky: 0 });
+  const touchOriginRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
 
-  const handleStickStart = (e: React.PointerEvent) => {
+  const handleStickStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (touchOriginRef.current !== null) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = stickBaseRef.current?.getBoundingClientRect();
-    const ox = rect ? rect.left + rect.width / 2 : e.clientX;
-    const oy = rect ? rect.top + rect.height / 2 : e.clientY;
-    touchOriginRef.current = { x: ox, y: oy };
-    handleStickMove(e);
+    touchOriginRef.current = { x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+    setHasDraggedOnce(true);
+    setFloatStick({
+      active: true,
+      ox: e.clientX,
+      oy: e.clientY,
+      kx: e.clientX,
+      ky: e.clientY,
+    });
+    onMoveInput(0, 0);
   };
 
-  const handleStickMove = (e: React.PointerEvent) => {
-    if (!touchOriginRef.current) return;
-    const maxR = 38;
-    const dx = e.clientX - touchOriginRef.current.x;
-    const dy = e.clientY - touchOriginRef.current.y;
+  const handleStickMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const orig = touchOriginRef.current;
+    if (!orig || orig.pointerId !== e.pointerId) return;
+    const maxR = 44;
+    const fullSpeedR = 26;
+    const deadzone = 5;
+    let dx = e.clientX - orig.x;
+    let dy = e.clientY - orig.y;
     const d = Math.hypot(dx, dy);
-    const clamped = Math.min(maxR, d);
-    const nx = d > 1 ? (dx / d) * clamped : 0;
-    const ny = d > 1 ? (dy / d) * clamped : 0;
-    setStickPos({ x: nx, y: ny, active: true });
-    onMoveInput(nx / maxR, ny / maxR);
+
+    // Tether/pull origin behind finger like Vampire Survivors for instant direction reversal!
+    if (d > maxR) {
+      const pull = d - maxR;
+      orig.x += (dx / d) * pull;
+      orig.y += (dy / d) * pull;
+      dx = e.clientX - orig.x;
+      dy = e.clientY - orig.y;
+    }
+
+    const nd = Math.hypot(dx, dy);
+    if (nd < deadzone) {
+      onMoveInput(0, 0);
+    } else {
+      const mag = Math.min(1, (nd - deadzone) / (fullSpeedR - deadzone));
+      onMoveInput((dx / nd) * mag, (dy / nd) * mag);
+    }
+
+    setFloatStick({
+      active: true,
+      ox: orig.x,
+      oy: orig.y,
+      kx: e.clientX,
+      ky: e.clientY,
+    });
   };
 
-  const handleStickEnd = () => {
+  const handleStickEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (touchOriginRef.current && touchOriginRef.current.pointerId !== e.pointerId) return;
     touchOriginRef.current = null;
-    setStickPos({ x: 0, y: 0, active: false });
+    setFloatStick((prev) => ({ ...prev, active: false }));
     onMoveInput(0, 0);
   };
 
@@ -303,87 +339,101 @@ export const Hud: React.FC<HudProps> = ({
         </div>
       )}
 
-      {/* NIGHT PHASE: Virtual Thumbstick + 2 Cooldown Power Buttons */}
+      {/* NIGHT PHASE: Vampire Survivors Floating Tethered Joystick + 2 Cooldown Power Buttons */}
       {state.phase === 'night' && (
-        <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none p-3 flex items-end justify-between">
-          {/* Virtual Thumbstick (bottom-left) */}
+        <>
+          {/* Full-viewport press-and-drag movement pad (below top bar & power buttons!) */}
           <div
-            ref={stickBaseRef}
+            data-testid="floating-joystick-pad"
             onPointerDown={handleStickStart}
             onPointerMove={handleStickMove}
             onPointerUp={handleStickEnd}
             onPointerCancel={handleStickEnd}
-            className="pointer-events-auto relative w-24 h-24 rounded-full bg-white/10 border-2 border-white/25 backdrop-blur-sm touch-none flex items-center justify-center shadow-lg"
-          >
-            <div
-              className={`w-11 h-11 rounded-full border-2 shadow-inner transition-colors ${
-                stickPos.active
-                  ? 'bg-amber-400/80 border-white'
-                  : 'bg-white/25 border-white/40'
-              }`}
-              style={{
-                transform: `translate(${stickPos.x}px, ${stickPos.y}px)`,
-              }}
-            />
-            <span className="sr-only">Move Kitten</span>
-          </div>
+            className="fixed inset-0 z-10 touch-none cursor-grab active:cursor-grabbing"
+          />
 
-          {/* Wave progress pill */}
-          <div className="hidden sm:flex items-center gap-2 rounded-full bg-slate-950/75 border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-100">
-            <span>Night {state.round}</span>
-            <span>•</span>
-            <span>{state.enemies.length + state.spawnQueue.length} critters left</span>
-          </div>
+          {/* Floating ring drawn right under thumb/cursor when pressed */}
+          {floatStick.active && (
+            <div className="fixed inset-0 z-10 pointer-events-none">
+              <div
+                className="fixed w-[88px] h-[88px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300/60 bg-slate-950/25"
+                style={{ left: floatStick.ox, top: floatStick.oy }}
+              />
+              <div
+                className="fixed w-10 h-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-amber-400/75 shadow-lg"
+                style={{ left: floatStick.kx, top: floatStick.ky }}
+              />
+            </div>
+          )}
 
-          {/* 2 Cooldown Power Buttons (bottom-right) */}
-          <div className="pointer-events-auto flex items-center gap-2.5">
-            {[
-              { slot: 0 as const, def: p0, cd: cd0, maxCd: maxCd0, keyLabel: '1', evolved: Boolean(localKitten.powers[0].evolvedId) },
-              { slot: 1 as const, def: p1, cd: cd1, maxCd: maxCd1, keyLabel: '2', evolved: Boolean(localKitten.powers[1].evolvedId) },
-            ].map(({ slot, def, cd, maxCd, keyLabel, evolved }) => {
-              const ready = cd <= 0 && !localKitten.downed;
-              const frac = maxCd > 0 ? Math.min(1, cd / maxCd) : 0;
-              return (
-                <button
-                  key={slot}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    onCastPower(slot);
-                  }}
-                  disabled={!ready}
-                  className={`relative w-[72px] h-[72px] sm:w-[82px] sm:h-[78px] rounded-2xl border-2 flex flex-col items-center justify-center shadow-xl overflow-hidden active:scale-90 transition-transform ${
-                    ready
-                      ? evolved
-                        ? 'border-amber-300 shadow-amber-400/40'
-                        : 'border-white/80'
-                      : 'border-white/25 opacity-85'
-                  }`}
-                  style={{
-                    backgroundColor: ready ? def.color : '#1e293b',
-                  }}
-                >
-                  {/* Cooldown wipe overlay */}
-                  {!ready && (
-                    <div
-                      className="absolute bottom-0 left-0 right-0 bg-black/65"
-                      style={{ height: `${frac * 100}%` }}
-                    />
-                  )}
-                  <span className="text-2xl relative z-10 leading-none">{def.icon}</span>
-                  <span className="text-[8.5px] font-black relative z-10 text-slate-950 bg-white/85 px-1 rounded mt-0.5 leading-tight whitespace-nowrap">
-                    {ready ? def.shortName : `${cd.toFixed(1)}s`}
-                  </span>
-                  <span className="hidden sm:block absolute top-0.5 right-0.5 z-10 text-[9px] font-black text-white bg-black/55 px-1 rounded">
-                    {keyLabel}
-                  </span>
-                  {evolved && (
-                    <span className="absolute top-0.5 left-1 z-10 text-[9px]">👑</span>
-                  )}
-                </button>
-              );
-            })}
+          <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none p-3 flex items-end justify-between">
+            {/* Subtle drag hint until first drag */}
+            <div className="min-w-[80px]">
+              {!hasDraggedOnce && (
+                <div className="rounded-full bg-slate-950/75 border border-white/20 px-3 py-1.5 text-[10px] font-bold text-amber-200 shadow">
+                  👆 Hold &amp; drag anywhere to move
+                </div>
+              )}
+            </div>
+
+            {/* Wave progress pill */}
+            <div className="hidden sm:flex items-center gap-2 rounded-full bg-slate-950/75 border border-white/15 px-3 py-1 text-[11px] font-bold text-amber-100">
+              <span>Night {state.round}</span>
+              <span>•</span>
+              <span>{state.enemies.length + state.spawnQueue.length} critters left</span>
+            </div>
+
+            {/* 2 Cooldown Power Buttons (bottom-right) */}
+            <div className="pointer-events-auto flex items-center gap-2.5">
+              {[
+                { slot: 0 as const, def: p0, cd: cd0, maxCd: maxCd0, keyLabel: '1', evolved: Boolean(localKitten.powers[0].evolvedId) },
+                { slot: 1 as const, def: p1, cd: cd1, maxCd: maxCd1, keyLabel: '2', evolved: Boolean(localKitten.powers[1].evolvedId) },
+              ].map(({ slot, def, cd, maxCd, keyLabel, evolved }) => {
+                const ready = cd <= 0 && !localKitten.downed;
+                const frac = maxCd > 0 ? Math.min(1, cd / maxCd) : 0;
+                return (
+                  <button
+                    key={slot}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      onCastPower(slot);
+                    }}
+                    disabled={!ready}
+                    className={`relative w-[72px] h-[72px] sm:w-[82px] sm:h-[78px] rounded-2xl border-2 flex flex-col items-center justify-center shadow-xl overflow-hidden active:scale-90 transition-transform ${
+                      ready
+                        ? evolved
+                          ? 'border-amber-300 shadow-amber-400/40'
+                          : 'border-white/80'
+                        : 'border-white/25 opacity-85'
+                    }`}
+                    style={{
+                      backgroundColor: ready ? def.color : '#1e293b',
+                    }}
+                  >
+                    {/* Cooldown wipe overlay */}
+                    {!ready && (
+                      <div
+                        className="absolute bottom-0 left-0 right-0 bg-black/65"
+                        style={{ height: `${frac * 100}%` }}
+                      />
+                    )}
+                    <span className="text-2xl relative z-10 leading-none">{def.icon}</span>
+                    <span className="text-[8.5px] font-black relative z-10 text-slate-950 bg-white/85 px-1 rounded mt-0.5 leading-tight whitespace-nowrap">
+                      {ready ? def.shortName : `${cd.toFixed(1)}s`}
+                    </span>
+                    <span className="hidden sm:block absolute top-0.5 right-0.5 z-10 text-[9px] font-black text-white bg-black/55 px-1 rounded">
+                      {keyLabel}
+                    </span>
+                    {evolved && (
+                      <span className="absolute top-0.5 left-1 z-10 text-[9px]">👑</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </>
   );
