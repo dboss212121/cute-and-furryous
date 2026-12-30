@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CatNapBanner } from './components/CatNapBanner';
+import { ComicStripModal } from './components/ComicStripModal';
+import { CoachingPopup, HowToPlayModal, type TipId } from './components/HelpPopups';
 import { Hud } from './components/Hud';
 import { Lobby } from './components/Lobby';
 import { TowerInspector } from './components/TowerInspector';
 import { UpgradeModal } from './components/UpgradeModal';
 import { soundEngine } from './game/audio';
+import { getComicForRound, type ComicStrip } from './game/comics';
 import { TILE_SIZE } from './game/constants';
 import { GameEngine } from './game/engine';
 import { computeWorldTransform, renderGame, type WorldTransform } from './game/renderer';
@@ -34,6 +37,31 @@ export default function App() {
   const [selectedTowerUid, setSelectedTowerUid] = useState<string | null>(null);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeTab, setUpgradeTab] = useState<'draft' | 'apex' | 'train'>('draft');
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [activeComic, setActiveComic] = useState<ComicStrip | null>(null);
+  const [autoComics, setAutoComics] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('khtd_auto_comics_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [activeTip, setActiveTip] = useState<TipId | null>(null);
+  const [seenTips, setSeenTips] = useState<Set<TipId>>(() => {
+    try {
+      const raw = localStorage.getItem('khtd_seen_tips_v1');
+      if (raw) return new Set(JSON.parse(raw) as TipId[]);
+    } catch {}
+    return new Set();
+  });
+  const [tipsDisabled, setTipsDisabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('khtd_tips_off_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const lastComicRoundRef = useRef(-1);
 
   const initialJoinCode =
     typeof window !== 'undefined'
@@ -296,6 +324,8 @@ export default function App() {
         setSelectedTowerType(null);
         setSelectedTowerUid(null);
         setUpgradeOpen(false);
+        setHelpOpen(false);
+        setActiveComic(null);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -308,6 +338,67 @@ export default function App() {
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [inGame, sendAction]);
+
+  const dismissTip = useCallback((id: TipId) => {
+    setActiveTip(null);
+    setSeenTips((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      try {
+        localStorage.setItem('khtd_seen_tips_v1', JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const skipAllTips = useCallback(() => {
+    setTipsDisabled(true);
+    setActiveTip(null);
+    try {
+      localStorage.setItem('khtd_tips_off_v1', 'true');
+    } catch {}
+  }, []);
+
+  const handleToggleAutoComics = useCallback((val: boolean) => {
+    setAutoComics(val);
+    try {
+      localStorage.setItem('khtd_auto_comics_v1', String(val));
+    } catch {}
+  }, []);
+
+  // Trigger between-round comic strips on entering a new Day
+  useEffect(() => {
+    if (!inGame || !uiState || uiState.phase !== 'day') return;
+    if (uiState.round === lastComicRoundRef.current) return;
+    lastComicRoundRef.current = uiState.round;
+    if (autoComics) {
+      const kName = uiState.kittens.find((k) => k.id === localId)?.name ?? uiState.kittens[0]?.name ?? 'Kitten';
+      setActiveComic(getComicForRound(uiState.round, kName));
+    }
+  }, [inGame, uiState?.phase, uiState?.round, autoComics, localId]);
+
+  // Show contextual coaching tips once comic/modals are closed (never stacked!)
+  useEffect(() => {
+    if (!inGame || !uiState || tipsDisabled || activeComic || upgradeOpen || helpOpen || activeTip) return;
+    const lk = uiState.kittens.find((k) => k.id === localId) ?? uiState.kittens[0];
+    if (uiState.phase === 'day') {
+      if (uiState.round === 1 && !seenTips.has('day1_build')) {
+        setActiveTip('day1_build');
+      } else if (lk && lk.apexUnlockedTier >= 1 && !seenTips.has('apex_unlock')) {
+        setActiveTip('apex_unlock');
+      } else if (uiState.round === 2 && !seenTips.has('day2_upgrades')) {
+        setActiveTip('day2_upgrades');
+      } else if (uiState.round % 5 === 0 && !seenTips.has('boss_warn')) {
+        setActiveTip('boss_warn');
+      } else if (uiState.round >= 6 && !seenTips.has('synergy_tip')) {
+        setActiveTip('synergy_tip');
+      }
+    } else if (uiState.phase === 'night') {
+      if (uiState.round === 1 && !seenTips.has('night1_fight')) {
+        setActiveTip('night1_fight');
+      }
+    }
+  }, [inGame, uiState?.phase, uiState?.round, tipsDisabled, activeComic, upgradeOpen, helpOpen, activeTip, seenTips, localId]);
 
   // Main game & render loop
   useEffect(() => {
@@ -528,6 +619,8 @@ export default function App() {
             setUpgradeTab(tab);
             setUpgradeOpen(true);
           }}
+          onOpenHelp={() => setHelpOpen(true)}
+          onOpenComic={() => setActiveComic(getComicForRound(uiState.round, localKitten.name))}
           onReadyNap={() =>
             sendAction({
               type: 'ready_nap',
@@ -571,6 +664,25 @@ export default function App() {
       )}
 
       <CatNapBanner state={uiState} />
+
+      {localKitten && (
+        <ComicStripModal
+          comic={activeComic}
+          kittenFur={localKitten.fur}
+          kittenName={localKitten.name}
+          autoComics={autoComics}
+          onToggleAutoComics={handleToggleAutoComics}
+          onClose={() => setActiveComic(null)}
+        />
+      )}
+
+      <CoachingPopup
+        tipId={!activeComic && !upgradeOpen && !helpOpen ? activeTip : null}
+        onDismiss={() => activeTip && dismissTip(activeTip)}
+        onSkipAll={skipAllTips}
+      />
+
+      <HowToPlayModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       {/* Round clear mini-toast banner during Day */}
       {uiState.phase === 'day' && uiState.roundSummary && !upgradeOpen && (

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Copy, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock } from 'lucide-react';
+import { BookOpen, Copy, HelpCircle, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock } from 'lucide-react';
 import { getEraDef } from '../game/eras';
 import { POWER_DEFS } from '../game/powers';
 import { TOWER_DEFS, TOWER_LIST } from '../game/towers';
@@ -14,6 +14,8 @@ interface HudProps {
   onSelectTowerType: (id: TowerId | null) => void;
   onToggleMute: () => void;
   onOpenUpgrades: (tab: 'draft' | 'apex' | 'train') => void;
+  onOpenHelp: () => void;
+  onOpenComic: () => void;
   onReadyNap: () => void;
   onCastPower: (slot: 0 | 1) => void;
   onMoveInput: (dx: number, dy: number) => void;
@@ -31,6 +33,8 @@ export const Hud: React.FC<HudProps> = ({
   onSelectTowerType,
   onToggleMute,
   onOpenUpgrades,
+  onOpenHelp,
+  onOpenComic,
   onReadyNap,
   onCastPower,
   onMoveInput,
@@ -139,6 +143,20 @@ export const Hud: React.FC<HudProps> = ({
                 <Copy className="w-3 h-3" /> {roomCode}
               </button>
             )}
+            <button
+              onClick={onOpenComic}
+              className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
+              title="Story Comic"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-300" />
+            </button>
+            <button
+              onClick={onOpenHelp}
+              className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
+              title="How to Play & Combos"
+            >
+              <HelpCircle className="w-3.5 h-3.5 text-cyan-300" />
+            </button>
             <button
               onClick={onExportSave}
               className="rounded-xl bg-slate-950/85 border border-white/15 p-1.5 hover:bg-white/10"
