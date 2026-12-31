@@ -611,7 +611,89 @@ export function getRoundScaleFactor(round: number): { hpMult: number; dmgMult: n
   return { hpMult, dmgMult, goldMult };
 }
 
-// Rhythmic 3-phase wave spawner (~36-46s of spawning -> ~45-65s total battle time!)
+// Enemy debut rounds & shared Attack/Defend intel (used by New Foe Spotlight AND Bestiary!)
+export const ENEMY_DEBUT_ROUND: Record<string, number> = {
+  field_mouse: 1,
+  cheese_sprinter: 2,
+  cardboard_chewer: 3,
+  tincan_mouse: 4,
+  boss_tincan_squeaks: 5,
+  boss_king_squeak: 10,
+  helmet_mouse: 11,
+  sewer_rat: 11,
+  acorn_sniper: 12,
+  trashlid_rat: 14,
+  boss_acorn_sgt: 15,
+  boss_dumpster_baron: 20,
+  raccoon_bandito: 21,
+  crow_bomber: 21,
+  riot_rat: 22,
+  cheese_golem: 24,
+  boss_captain_caw: 25,
+  boss_el_bandito: 30,
+  trenchcoat_rat: 31,
+  skunk_bomber: 31,
+  possum_panzer: 32,
+  raccoon_sapper: 33,
+  boss_stinkenstein: 35,
+  boss_mega_possum: 40,
+  coyote_scout: 41,
+  commando_raccoon: 41,
+  laser_rat: 42,
+  burrow_badger: 43,
+  boss_bulldozer_badger: 45,
+  boss_alpha_mecha: 50,
+};
+
+export function getNewEnemiesForRound(round: number): EnemyDef[] {
+  return Object.entries(ENEMY_DEBUT_ROUND)
+    .filter(([, r]) => r === round)
+    .map(([id]) => ENEMY_DEFS[id])
+    .filter((d): d is EnemyDef => Boolean(d));
+}
+
+export function getEnemyIntel(def: EnemyDef): { attackDesc: string; defendTip: string; traits: string[] } {
+  const traits: string[] = [];
+  if (def.isBoss) traits.push(def.bossKind === 'era' ? 'Era Boss' : 'Mini-Boss', 'Telegraphed Slam');
+  if (def.armor >= 20) traits.push('Heavy Armor');
+  else if (def.armor >= 10) traits.push('Armored');
+  if (def.shield >= 200) traits.push('Energy Shield');
+  if (def.speed >= 32) traits.push('Fast Runner');
+  if (def.speed <= 19 && !def.isBoss) traits.push('Slow Tank');
+  if (def.targetsTowers) traits.push('Targets Towers');
+  if (def.range > 0) traits.push('Ranged');
+  if (def.splitOnDeath) traits.push('Splits on Death');
+  if (def.id === 'boss_mega_possum') traits.push('Feigns Death at 40%');
+
+  const atkParts: string[] = [];
+  if (def.isBoss) atkParts.push('Marches relentlessly and slams huge red telegraph circles.');
+  if (def.id === 'boss_mega_possum') atkParts.push('Fakes fainting at 40% HP before raging!');
+  if (def.targetsTowers) atkParts.push('Beelines straight for your towers and chews them down.');
+  if (def.range > 0) atkParts.push(`Stops at ${def.range}px to fire ranged shots.`);
+  if (def.splitOnDeath) atkParts.push('Unzips into two smaller critters when defeated.');
+  if (def.speed >= 32 && !def.range) atkParts.push('Sprints quickly in packs toward the Home.');
+  if (atkParts.length === 0) atkParts.push('Advances in groups to chew on the Home door.');
+
+  const defParts: string[] = [];
+  if (def.isBoss) defParts.push('Step out of red slam circles; Hiss interrupts!');
+  if (def.shield >= 200) defParts.push('Shatter shields fast with Static ⚡ or Hiss 💨.');
+  if (def.armor >= 20) defParts.push('Melt thick armor using Burn 🔥, Laser beams, or Armor Shred.');
+  else if (def.armor >= 10) defParts.push('Burn 🔥 or Armor Shred cuts straight through.');
+  if (def.speed >= 30) defParts.push('Slow fast packs with Yarn 🧶 traps.');
+  if (def.targetsTowers) defParts.push('Intercept early before it breaks your Box Forts.');
+  if (def.splitOnDeath) defParts.push('Save an AoE power to sweep up the mini-rats.');
+  if (def.range > 0) defParts.push('Close the gap or dodge sideways around shots.');
+  if (defParts.length === 0) defParts.push('Hold choke lanes with Scratchy & basic paw-shots.');
+
+  return {
+    attackDesc: atkParts.slice(0, 2).join(' '),
+    defendTip: defParts.slice(0, 2).join(' '),
+    traits,
+  };
+}
+
+// Clump/burst-driven wave spawner (~40-48s of spawning -> ~50-65s tense rounds!)
+// Mixes clumps of 4-6 at one door, bursts at another, and lone tanky bruisers!
 export function buildWaveQueue(
   round: number,
   era: EraId,
@@ -622,87 +704,140 @@ export function buildWaveQueue(
   const queue: WaveSpawnEntry[] = [];
   const inEra = ((round - 1) % 10) + 1;
   const mult = 1 + (playerCount - 1) * countScalePerPlayer;
+  const doors = Math.max(1, spawnCount);
+  const doorAt = (idx: number) => ((idx % doors) + doors) % doors;
 
-  const spread = (defId: string, count: number, startSec: number, endSec: number) => {
+  const clump = (
+    defId: string,
+    count: number,
+    startSec: number,
+    doorIdx: number,
+    spacingSec = 0.55
+  ) => {
     const n = Math.max(1, Math.round(count * mult));
-    const span = Math.max(0.5, endSec - startSec);
+    const d = doorAt(doorIdx);
     for (let i = 0; i < n; i++) {
-      const frac = n === 1 ? 0 : i / (n - 1);
       queue.push({
         defId,
-        delay: startSec + frac * span,
-        spawnIndex: i % spawnCount,
+        delay: startSec + i * spacingSec,
+        spawnIndex: d,
       });
     }
   };
 
+  const single = (defId: string, delay: number, doorIdx: number, isBoss = false, bossKind?: 'mini' | 'era') => {
+    queue.push({ defId, delay, spawnIndex: doorAt(doorIdx), isBoss, bossKind });
+  };
+
   if (era === 1) {
     if (inEra === 1) {
-      spread('field_mouse', 14, 0.4, 34);
+      clump('field_mouse', 4, 0.5, 0, 0.65);
+      clump('field_mouse', 5, 10.5, 1, 0.6);
+      clump('field_mouse', 6, 21.0, 0, 0.55);
+      clump('field_mouse', 5, 31.5, 1, 0.5);
     } else if (inEra === 2) {
-      spread('field_mouse', 16, 0.4, 38);
-      spread('cheese_sprinter', 6, 10, 39);
+      clump('field_mouse', 5, 0.5, 0, 0.6);
+      clump('cheese_sprinter', 4, 8.5, 1, 0.45);
+      clump('field_mouse', 6, 16.5, 1, 0.55);
+      clump('cheese_sprinter', 5, 25.5, 0, 0.4);
+      clump('field_mouse', 6, 33.0, 0, 0.5);
     } else if (inEra === 3) {
-      spread('field_mouse', 16, 0.4, 39);
-      spread('cardboard_chewer', 7, 6, 38);
-      spread('cheese_sprinter', 8, 16, 41);
+      clump('field_mouse', 5, 0.5, 0, 0.55);
+      single('cardboard_chewer', 6.5, 1);
+      clump('field_mouse', 6, 11.0, 1, 0.5);
+      clump('cheese_sprinter', 4, 19.5, 0, 0.42);
+      clump('cardboard_chewer', 2, 26.0, 0, 1.4);
+      clump('field_mouse', 7, 32.0, 1, 0.45);
+      single('cardboard_chewer', 37.5, 0);
     } else if (inEra === 4) {
-      spread('field_mouse', 18, 0.4, 40);
-      spread('tincan_mouse', 8, 8, 41);
-      spread('cheese_sprinter', 9, 15, 42);
+      clump('field_mouse', 6, 0.5, 0, 0.5);
+      single('tincan_mouse', 7.0, 1);
+      clump('cheese_sprinter', 5, 12.0, 2, 0.4);
+      clump('tincan_mouse', 3, 19.0, 1, 1.1);
+      clump('field_mouse', 7, 26.0, 0, 0.45);
+      clump('tincan_mouse', 4, 33.5, 2, 0.95);
+      clump('cheese_sprinter', 5, 38.0, 1, 0.4);
     } else if (inEra === 5) {
-      spread('field_mouse', 16, 0.4, 40);
-      spread('tincan_mouse', 8, 10, 42);
-      queue.push({ defId: 'boss_tincan_squeaks', delay: 20, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
+      clump('field_mouse', 5, 0.5, 0, 0.55);
+      clump('tincan_mouse', 2, 8.0, 1, 1.3);
+      clump('field_mouse', 5, 14.5, 2, 0.55);
+      single('boss_tincan_squeaks', 21.0, 0, true, 'mini');
+      clump('cheese_sprinter', 4, 28.5, 1, 0.45);
+      clump('tincan_mouse', 3, 35.5, 2, 1.1);
     } else if (inEra === 6) {
-      spread('cheese_sprinter', 16, 0.4, 41);
-      spread('tincan_mouse', 10, 6, 42);
-      spread('cardboard_chewer', 9, 14, 42);
+      clump('cheese_sprinter', 6, 0.5, 0, 0.42);
+      clump('cardboard_chewer', 4, 8.0, 1, 1.0);
+      clump('tincan_mouse', 4, 16.5, 2, 0.95);
+      clump('cheese_sprinter', 7, 24.5, 1, 0.38);
+      clump('cardboard_chewer', 5, 32.5, 0, 0.9);
+      clump('tincan_mouse', 4, 38.5, 2, 0.85);
     } else if (inEra === 7) {
-      spread('field_mouse', 22, 0.4, 42);
-      spread('tincan_mouse', 12, 8, 42);
-      spread('cheese_sprinter', 10, 16, 43);
+      clump('field_mouse', 8, 0.5, 0, 0.42);
+      clump('tincan_mouse', 4, 8.0, 1, 0.9);
+      clump('cheese_sprinter', 6, 15.0, 2, 0.38);
+      clump('field_mouse', 8, 22.0, 3, 0.42);
+      clump('tincan_mouse', 5, 29.5, 0, 0.85);
+      clump('cardboard_chewer', 4, 36.5, 1, 0.85);
     } else if (inEra === 8) {
-      spread('cardboard_chewer', 13, 0.4, 41);
-      spread('tincan_mouse', 13, 6, 42);
-      spread('cheese_sprinter', 12, 16, 43);
+      clump('cardboard_chewer', 5, 0.5, 0, 0.85);
+      clump('cheese_sprinter', 7, 8.5, 1, 0.36);
+      clump('tincan_mouse', 6, 16.0, 2, 0.8);
+      clump('cardboard_chewer', 5, 24.0, 3, 0.85);
+      clump('cheese_sprinter', 7, 31.5, 0, 0.35);
+      clump('tincan_mouse', 6, 37.5, 2, 0.75);
     } else if (inEra === 9) {
-      spread('field_mouse', 24, 0.4, 42);
-      spread('tincan_mouse', 14, 6, 43);
-      spread('cardboard_chewer', 12, 14, 43);
+      clump('field_mouse', 9, 0.5, 0, 0.38);
+      clump('tincan_mouse', 6, 7.5, 1, 0.8);
+      clump('cardboard_chewer', 6, 15.5, 2, 0.8);
+      clump('cheese_sprinter', 8, 23.0, 3, 0.34);
+      clump('tincan_mouse', 7, 30.0, 0, 0.75);
+      clump('cardboard_chewer', 6, 37.0, 1, 0.75);
     } else {
-      spread('tincan_mouse', 14, 0.4, 42);
-      spread('cheese_sprinter', 14, 8, 43);
-      queue.push({ defId: 'boss_king_squeak', delay: 24, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+      clump('tincan_mouse', 4, 0.5, 0, 0.9);
+      clump('cheese_sprinter', 6, 8.0, 1, 0.4);
+      clump('tincan_mouse', 4, 15.5, 2, 0.9);
+      single('boss_king_squeak', 22.0, 0, true, 'era');
+      clump('cheese_sprinter', 6, 29.0, 3, 0.4);
+      clump('cardboard_chewer', 4, 36.0, 4, 0.95);
     }
   } else if (era === 2) {
-    spread('helmet_mouse', 15 + inEra, 0.4, 42);
-    spread('sewer_rat', 10 + Math.floor(inEra * 0.9), 6, 43);
-    if (inEra >= 2) spread('acorn_sniper', 5 + Math.floor(inEra * 0.6), 12, 43);
-    if (inEra >= 4) spread('trashlid_rat', 4 + Math.floor((inEra - 2) * 0.8), 16, 44);
-    if (inEra === 5) queue.push({ defId: 'boss_acorn_sgt', delay: 24, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_dumpster_baron', delay: 26, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    clump('helmet_mouse', 6 + Math.floor(inEra * 0.4), 0.5, 0, 0.5);
+    clump('sewer_rat', 4 + Math.floor(inEra * 0.3), 8.0, 1, 0.65);
+    clump('helmet_mouse', 7 + Math.floor(inEra * 0.4), 16.0, 2, 0.48);
+    if (inEra >= 2) clump('acorn_sniper', 3 + Math.floor(inEra * 0.3), 23.0, 1, 0.9);
+    clump('sewer_rat', 5 + Math.floor(inEra * 0.35), 29.5, 0, 0.6);
+    if (inEra >= 4) clump('trashlid_rat', 3 + Math.floor((inEra - 2) * 0.4), 35.0, 3, 1.1);
+    clump('helmet_mouse', 6 + Math.floor(inEra * 0.3), 40.0, 2, 0.45);
+    if (inEra === 5) single('boss_acorn_sgt', 24.0, 0, true, 'mini');
+    if (inEra === 10) single('boss_dumpster_baron', 25.0, 0, true, 'era');
   } else if (era === 3) {
-    spread('raccoon_bandito', 16 + inEra, 0.4, 43);
-    spread('crow_bomber', 9 + Math.floor(inEra * 0.7), 6, 44);
-    if (inEra >= 2) spread('riot_rat', 6 + Math.floor(inEra * 0.7), 12, 44);
-    if (inEra >= 4) spread('cheese_golem', 4 + Math.floor((inEra - 2) * 0.6), 18, 44);
-    if (inEra === 5) queue.push({ defId: 'boss_captain_caw', delay: 25, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_el_bandito', delay: 28, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    clump('raccoon_bandito', 6 + Math.floor(inEra * 0.4), 0.5, 0, 0.5);
+    clump('crow_bomber', 5 + Math.floor(inEra * 0.3), 8.0, 1, 0.45);
+    clump('raccoon_bandito', 7 + Math.floor(inEra * 0.4), 16.0, 2, 0.48);
+    if (inEra >= 2) clump('riot_rat', 3 + Math.floor(inEra * 0.35), 23.0, 1, 0.95);
+    clump('crow_bomber', 6 + Math.floor(inEra * 0.3), 30.0, 3, 0.42);
+    if (inEra >= 4) clump('cheese_golem', 2 + Math.floor((inEra - 2) * 0.35), 35.5, 0, 1.5);
+    clump('raccoon_bandito', 6 + Math.floor(inEra * 0.3), 40.5, 2, 0.46);
+    if (inEra === 5) single('boss_captain_caw', 24.0, 0, true, 'mini');
+    if (inEra === 10) single('boss_el_bandito', 26.0, 0, true, 'era');
   } else if (era === 4) {
-    spread('trenchcoat_rat', 13 + inEra, 0.4, 44);
-    spread('skunk_bomber', 7 + Math.floor(inEra * 0.65), 7, 44);
-    if (inEra >= 2) spread('possum_panzer', 5 + Math.floor(inEra * 0.6), 14, 45);
-    if (inEra >= 3) spread('raccoon_sapper', 6 + Math.floor(inEra * 0.65), 18, 45);
-    if (inEra === 5) queue.push({ defId: 'boss_stinkenstein', delay: 26, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_mega_possum', delay: 28, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    clump('trenchcoat_rat', 5 + Math.floor(inEra * 0.4), 0.5, 0, 0.65);
+    clump('skunk_bomber', 4 + Math.floor(inEra * 0.3), 8.5, 1, 0.85);
+    if (inEra >= 2) clump('possum_panzer', 3 + Math.floor(inEra * 0.3), 16.0, 2, 1.3);
+    clump('trenchcoat_rat', 6 + Math.floor(inEra * 0.35), 24.0, 1, 0.6);
+    if (inEra >= 3) clump('raccoon_sapper', 4 + Math.floor(inEra * 0.35), 31.5, 3, 0.65);
+    clump('skunk_bomber', 4 + Math.floor(inEra * 0.3), 38.0, 0, 0.8);
+    if (inEra === 5) single('boss_stinkenstein', 25.0, 0, true, 'mini');
+    if (inEra === 10) single('boss_mega_possum', 27.0, 0, true, 'era');
   } else {
-    spread('coyote_scout', 16 + inEra, 0.4, 44);
-    spread('commando_raccoon', 10 + Math.floor(inEra * 0.8), 7, 45);
-    if (inEra >= 2) spread('laser_rat', 6 + Math.floor(inEra * 0.65), 14, 45);
-    if (inEra >= 3) spread('burrow_badger', 4 + Math.floor((inEra - 2) * 0.7), 20, 45);
-    if (inEra === 5) queue.push({ defId: 'boss_bulldozer_badger', delay: 27, spawnIndex: 0, isBoss: true, bossKind: 'mini' });
-    if (inEra === 10) queue.push({ defId: 'boss_alpha_mecha', delay: 29, spawnIndex: 0, isBoss: true, bossKind: 'era' });
+    clump('coyote_scout', 7 + Math.floor(inEra * 0.4), 0.5, 0, 0.42);
+    clump('commando_raccoon', 5 + Math.floor(inEra * 0.35), 8.5, 1, 0.65);
+    if (inEra >= 2) clump('laser_rat', 4 + Math.floor(inEra * 0.3), 16.5, 2, 0.85);
+    clump('coyote_scout', 8 + Math.floor(inEra * 0.4), 24.0, 3, 0.4);
+    if (inEra >= 3) clump('burrow_badger', 3 + Math.floor((inEra - 2) * 0.35), 31.5, 0, 1.25);
+    clump('commando_raccoon', 6 + Math.floor(inEra * 0.35), 38.5, 2, 0.6);
+    if (inEra === 5) single('boss_bulldozer_badger', 26.0, 0, true, 'mini');
+    if (inEra === 10) single('boss_alpha_mecha', 28.0, 0, true, 'era');
   }
 
   queue.sort((a, b) => a.delay - b.delay);

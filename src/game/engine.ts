@@ -1746,6 +1746,7 @@ export class GameEngine {
           }
           if (p.pierceLeft > 0) {
             p.pierceLeft--;
+            p.damage = Math.max(1, p.damage * 0.7);
           } else {
             consumed = true;
             break;

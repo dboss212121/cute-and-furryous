@@ -5,11 +5,14 @@ import { CoachingPopup, HowToPlayModal, type TipId } from './components/HelpPopu
 import { HomeInspector } from './components/HomeInspector';
 import { Hud } from './components/Hud';
 import { Lobby } from './components/Lobby';
+import { NewFoeModal } from './components/NewFoeModal';
+import { RoundVictoryCard } from './components/RoundVictoryCard';
 import { TowerInspector } from './components/TowerInspector';
 import { UpgradeModal } from './components/UpgradeModal';
 import { soundEngine } from './game/audio';
 import { getComicForRound, type ComicStrip } from './game/comics';
 import { TILE_SIZE } from './game/constants';
+import { getNewEnemiesForRound, type EnemyDef } from './game/enemies';
 import { GameEngine } from './game/engine';
 import {
   computeWorldTransform,
@@ -47,6 +50,8 @@ export default function App() {
   const [upgradeTab, setUpgradeTab] = useState<'draft' | 'apex' | 'train'>('draft');
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeComic, setActiveComic] = useState<ComicStrip | null>(null);
+  const [victoryCardOpen, setVictoryCardOpen] = useState(false);
+  const [newFoeList, setNewFoeList] = useState<EnemyDef[]>([]);
   const [autoComics, setAutoComics] = useState<boolean>(() => {
     try {
       return localStorage.getItem('khtd_auto_comics_v1') !== 'false';
@@ -70,6 +75,8 @@ export default function App() {
     }
   });
   const lastComicRoundRef = useRef(-1);
+  const lastVictoryRoundRef = useRef(-1);
+  const lastNewFoeRoundRef = useRef(-1);
   const lastAutoUpgradeRoundRef = useRef(-1);
 
   const initialJoinCode =
@@ -420,22 +427,74 @@ export default function App() {
     } catch {}
   }, []);
 
-  // Trigger between-round comic strips on entering a new Day
+  // Reset transition modals on game exit
+  useEffect(() => {
+    if (!inGame) {
+      setVictoryCardOpen(false);
+      setNewFoeList([]);
+      lastVictoryRoundRef.current = -1;
+      lastNewFoeRoundRef.current = -1;
+    }
+  }, [inGame]);
+
+  // Trigger Victory Card FIRST after clearing a night (calm pause instead of jarring instant comic!)
   useEffect(() => {
     if (!inGame || !uiState || uiState.phase !== 'day') return;
-    if (uiState.round === lastComicRoundRef.current) return;
+    if (uiState.round === 1) {
+      // Initial game start opens Origin comic immediately
+      if (lastComicRoundRef.current === 1) return;
+      lastComicRoundRef.current = 1;
+      if (autoComics) {
+        const kName = uiState.kittens.find((k) => k.id === localId)?.name ?? uiState.kittens[0]?.name ?? 'Kitten';
+        setActiveComic(getComicForRound(1, kName));
+      }
+      return;
+    }
+    if (uiState.roundSummary && lastVictoryRoundRef.current !== uiState.roundSummary.round) {
+      lastVictoryRoundRef.current = uiState.roundSummary.round;
+      setVictoryCardOpen(true);
+    } else if (!uiState.roundSummary && lastComicRoundRef.current !== uiState.round) {
+      // Sandbox jump / resumed save without roundSummary
+      lastComicRoundRef.current = uiState.round;
+      if (autoComics) {
+        const kName = uiState.kittens.find((k) => k.id === localId)?.name ?? uiState.kittens[0]?.name ?? 'Kitten';
+        setActiveComic(getComicForRound(uiState.round, kName));
+      }
+    }
+  }, [inGame, uiState?.phase, uiState?.round, uiState?.roundSummary, autoComics, localId]);
+
+  const handleVictoryContinue = useCallback(() => {
+    setVictoryCardOpen(false);
+    if (!uiState) return;
     lastComicRoundRef.current = uiState.round;
     if (autoComics) {
       const kName = uiState.kittens.find((k) => k.id === localId)?.name ?? uiState.kittens[0]?.name ?? 'Kitten';
       setActiveComic(getComicForRound(uiState.round, kName));
+    } else {
+      const incoming = getNewEnemiesForRound(uiState.round);
+      if (incoming.length > 0 && lastNewFoeRoundRef.current !== uiState.round) {
+        lastNewFoeRoundRef.current = uiState.round;
+        setNewFoeList(incoming);
+      }
     }
-  }, [inGame, uiState?.phase, uiState?.round, autoComics, localId]);
+  }, [uiState, autoComics, localId]);
 
-  // Auto-open Free Upgrade (or Boss Evolve) popup on entering a new Day after clearing a round!
+  // After Comic closes (on R2+), show New Foe Spotlight if a new critter debuts this round
+  const handleCloseComic = useCallback(() => {
+    setActiveComic(null);
+    if (!uiState || uiState.round <= 1) return;
+    const incoming = getNewEnemiesForRound(uiState.round);
+    if (incoming.length > 0 && lastNewFoeRoundRef.current !== uiState.round) {
+      lastNewFoeRoundRef.current = uiState.round;
+      setNewFoeList(incoming);
+    }
+  }, [uiState]);
+
+  // Auto-open Free Upgrade (or Boss Evolve) popup once Victory Card, Comic, & New Foe Spotlight are dismissed
   useEffect(() => {
     if (!inGame || !uiState || uiState.phase !== 'day') return;
     if (uiState.round <= 1) return;
-    if (activeComic || upgradeOpen || helpOpen) return;
+    if (victoryCardOpen || activeComic || newFoeList.length > 0 || upgradeOpen || helpOpen) return;
     if (lastAutoUpgradeRoundRef.current === uiState.round) return;
     const lk = uiState.kittens.find((k) => k.id === localId) ?? uiState.kittens[0];
     if (!lk) return;
@@ -448,11 +507,11 @@ export default function App() {
       setUpgradeTab('apex');
       setUpgradeOpen(true);
     }
-  }, [inGame, uiState?.phase, uiState?.round, activeComic, upgradeOpen, helpOpen, localId]);
+  }, [inGame, uiState?.phase, uiState?.round, victoryCardOpen, activeComic, newFoeList.length, upgradeOpen, helpOpen, localId]);
 
   // Show contextual coaching tips once comic/modals are closed (never stacked!)
   useEffect(() => {
-    if (!inGame || !uiState || tipsDisabled || activeComic || upgradeOpen || helpOpen || activeTip) return;
+    if (!inGame || !uiState || tipsDisabled || victoryCardOpen || activeComic || newFoeList.length > 0 || upgradeOpen || helpOpen || activeTip) return;
     const lk = uiState.kittens.find((k) => k.id === localId) ?? uiState.kittens[0];
     if (uiState.phase === 'day') {
       if (uiState.round === 1 && !seenTips.has('day1_build')) {
@@ -471,18 +530,18 @@ export default function App() {
         setActiveTip('night1_fight');
       }
     }
-  }, [inGame, uiState?.phase, uiState?.round, tipsDisabled, activeComic, upgradeOpen, helpOpen, activeTip, seenTips, localId]);
+  }, [inGame, uiState?.phase, uiState?.round, tipsDisabled, victoryCardOpen, activeComic, newFoeList.length, upgradeOpen, helpOpen, activeTip, seenTips, localId]);
 
   // Failsafe: clear stuck movement inputs whenever leaving Night or opening a modal
   useEffect(() => {
-    if (!inGame || uiState?.phase !== 'night' || activeComic || upgradeOpen || helpOpen) {
+    if (!inGame || uiState?.phase !== 'night' || victoryCardOpen || activeComic || newFoeList.length > 0 || upgradeOpen || helpOpen) {
       stickRef.current = { dx: 0, dy: 0 };
       keysRef.current.clear();
     }
     if (uiState?.phase !== 'day') {
       setHomeOpen(false);
     }
-  }, [inGame, uiState?.phase, activeComic, upgradeOpen, helpOpen]);
+  }, [inGame, uiState?.phase, victoryCardOpen, activeComic, newFoeList.length, upgradeOpen, helpOpen]);
 
   // Main game & render loop
   useEffect(() => {
@@ -936,6 +995,15 @@ export default function App() {
 
       <CatNapBanner state={uiState} />
 
+      {uiState.roundSummary && (
+        <RoundVictoryCard
+          open={victoryCardOpen && uiState.phase === 'day'}
+          summary={uiState.roundSummary}
+          nextRound={uiState.round}
+          onContinue={handleVictoryContinue}
+        />
+      )}
+
       {localKitten && (
         <ComicStripModal
           comic={activeComic}
@@ -943,12 +1011,18 @@ export default function App() {
           kittenName={localKitten.name}
           autoComics={autoComics}
           onToggleAutoComics={handleToggleAutoComics}
-          onClose={() => setActiveComic(null)}
+          onClose={handleCloseComic}
         />
       )}
 
+      <NewFoeModal
+        foes={newFoeList}
+        round={uiState.round}
+        onClose={() => setNewFoeList([])}
+      />
+
       <CoachingPopup
-        tipId={!activeComic && !upgradeOpen && !helpOpen ? activeTip : null}
+        tipId={!victoryCardOpen && !activeComic && newFoeList.length === 0 && !upgradeOpen && !helpOpen ? activeTip : null}
         onDismiss={() => activeTip && dismissTip(activeTip)}
         onSkipAll={skipAllTips}
       />
@@ -961,28 +1035,6 @@ export default function App() {
           currentEra={uiState.era}
           currentRound={uiState.round}
         />
-      )}
-
-      {/* Round clear mini-toast banner during Day */}
-      {uiState.phase === 'day' && uiState.roundSummary && !upgradeOpen && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-10 pointer-events-none max-w-[92vw]">
-          <div className="rounded-xl bg-emerald-950/90 border border-emerald-400/50 px-3 py-1 text-[10.5px] font-bold text-emerald-100 shadow-lg flex items-center gap-2 flex-wrap justify-center">
-            <span>✅ R{uiState.roundSummary.round} Clear!</span>
-            <span className="text-amber-300">+{uiState.roundSummary.goldEarned}g</span>
-            <span className="text-cyan-300">+{uiState.roundSummary.xpEarned}xp</span>
-            {uiState.roundSummary.unlockedTower && (
-              <span className="text-pink-300">NEW: {uiState.roundSummary.unlockedTower}!</span>
-            )}
-            {uiState.roundSummary.unlockedApexTier && (
-              <span className="text-yellow-300">👑 Apex Tier {uiState.roundSummary.unlockedApexTier} Unlocked!</span>
-            )}
-            {uiState.roundSummary.movedToEra && (
-              <span className="text-amber-200">
-                🏡 Moved to {uiState.roundSummary.movedToEra}! (+{uiState.roundSummary.liquidatedGold}g refund)
-              </span>
-            )}
-          </div>
-        </div>
       )}
 
       {/* Transient toast */}

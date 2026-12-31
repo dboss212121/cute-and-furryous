@@ -1016,84 +1016,42 @@ function drawObstacleProp(
   era: EraId,
   gx: number,
   gy: number,
-  wallColor: string
+  _wallColor: string
 ) {
   const cx = (gx + 0.5) * TILE_SIZE;
   const cy = (gy + 0.5) * TILE_SIZE;
-  ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 12, 16, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = wallColor;
-  roundRect(ctx, gx * TILE_SIZE + 5, gy * TILE_SIZE + 5, TILE_SIZE - 10, TILE_SIZE - 10, 10);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
+  const h = (gx * 7 + gy * 13) % 3;
+  let sprId: SceneryId = 'crate';
   if (era === 1) {
-    // Stacked tin cans / crate
-    ctx.fillStyle = '#94a3b8';
-    ctx.beginPath();
-    ctx.arc(cx - 5, cy + 2, 7, 0, Math.PI * 2);
-    ctx.arc(cx + 6, cy + 2, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#cbd5e1';
-    ctx.beginPath();
-    ctx.arc(cx, cy - 6, 7, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    sprId = h === 0 ? 'dumpster' : h === 1 ? 'trashbag' : 'crate';
   } else if (era === 2) {
-    // Cozy bush / stump
-    ctx.fillStyle = '#15803d';
-    ctx.beginPath();
-    ctx.arc(cx - 5, cy, 10, 0, Math.PI * 2);
-    ctx.arc(cx + 5, cy + 2, 9, 0, Math.PI * 2);
-    ctx.arc(cx, cy - 5, 10, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath();
-    ctx.arc(cx - 4, cy - 4, 2.5, 0, Math.PI * 2);
-    ctx.arc(cx + 5, cy + 1, 2.2, 0, Math.PI * 2);
-    ctx.fill();
+    sprId = h === 0 ? 'pine_tree' : h === 1 ? 'oak_tree' : 'boulder';
   } else if (era === 3) {
-    // Spare tire
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#64748b';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
-    ctx.fill();
+    sprId = h === 0 ? 'retro_car_red' : h === 1 ? 'retro_car_teal' : 'shopping_cart';
   } else if (era === 4) {
-    // Storage tote box
-    ctx.fillStyle = '#6366f1';
-    roundRect(ctx, cx - 12, cy - 10, 24, 20, 4);
-    ctx.fill();
-    ctx.fillStyle = '#c7d2fe';
-    ctx.fillRect(cx - 14, cy - 12, 28, 5);
+    sprId = h === 0 ? 'bookshelf' : h === 1 ? 'crate' : 'radiator';
   } else {
-    // Potted garden plant
-    ctx.fillStyle = '#c2410c';
-    ctx.beginPath();
-    ctx.moveTo(cx - 9, cy + 2);
-    ctx.lineTo(cx + 9, cy + 2);
-    ctx.lineTo(cx + 6, cy + 12);
-    ctx.lineTo(cx - 6, cy + 12);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#22c55e';
-    ctx.beginPath();
-    ctx.arc(cx - 6, cy - 3, 7, 0, Math.PI * 2);
-    ctx.arc(cx + 6, cy - 3, 7, 0, Math.PI * 2);
-    ctx.arc(cx, cy - 8, 7.5, 0, Math.PI * 2);
-    ctx.fill();
+    sprId = h === 0 ? 'hedge' : h === 1 ? 'apple_tree' : 'flowerbed';
   }
+  const spr = getScenerySprite(sprId);
+
+  ctx.save();
+  ctx.fillStyle = era === 1 ? 'rgba(30,20,16,0.44)' : era === 2 ? 'rgba(10,40,20,0.36)' : 'rgba(15,10,28,0.36)';
+  roundRect(ctx, gx * TILE_SIZE + 3, gy * TILE_SIZE + 3, TILE_SIZE - 6, TILE_SIZE - 6, 8);
+  ctx.fill();
+
+  ctx.imageSmoothingEnabled = false;
+  const maxDim = 44;
+  const sc = Math.min(maxDim / spr.width, maxDim / spr.height);
+  const dw = Math.round(spr.width * sc);
+  const dh = Math.round(spr.height * sc);
+  ctx.drawImage(
+    spr,
+    Math.round(cx - dw / 2),
+    Math.round(cy - dh / 2 - (era === 2 || sprId === 'apple_tree' ? 3 : 0)),
+    dw,
+    dh
+  );
   ctx.restore();
 }
 

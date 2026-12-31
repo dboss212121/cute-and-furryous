@@ -7,7 +7,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_yarn_vortex',
     title: 'Yarn-ado Vortex',
     description: 'Yarn Nova spawns a pulling yarn tornado that keeps damaging & slowing!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'yarn_nova',
@@ -18,7 +18,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_ball_lightning',
     title: 'Ball-Lightning Blink',
     description: 'Static Pounce leaves 3 pulsing zap orbs & refunds 35% CD on shield break!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'static_pounce',
@@ -29,7 +29,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_magma_hairball',
     title: 'Magma Hairball Cluster',
     description: 'Hairball Mortar splits into 3 mini-fireballs leaving extra lava puddles!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'hairball_mortar',
@@ -40,7 +40,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_fus_ro_meow',
     title: 'Fus-Ro-Meow!',
     description: 'Mega Hiss widens to a full shockwave & deals bonus slam damage!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'mega_hiss',
@@ -51,7 +51,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_catnip_cult',
     title: 'Catnip Cult',
     description: 'Catnip Cloud lasts +60% longer, heals kittens inside, & +40% crit mark!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'catnip_cloud',
@@ -62,7 +62,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_hyper_purr',
     title: 'Hyper-Purr Singularity',
     description: '3AM Zoomies also gives +45% dmg & shoots random spark bolts as you zoom!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'zoomies_3am',
@@ -73,7 +73,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_nine_lives_slash',
     title: 'Nine-Lives Omni-Slash',
     description: 'Claw Flurry doubles swipes (12!) and dashes toward the nearest target!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'claw_flurry',
@@ -84,7 +84,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'evo_orbital_dot',
     title: 'Orbital Red-Dot Satellite',
     description: 'Laser Sweep fires TWICE as wide + calls a follow-up burn strike!',
-    cost: 45,
+    cost: 180,
     tier: 1,
     kind: 'power',
     powerId: 'laser_sweep',
@@ -97,7 +97,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'combo_superconductor',
     title: 'Superconductor Sweater',
     description: 'Thunder-Yarn chains bounce +4 extra times & +60% combo damage!',
-    cost: 70,
+    cost: 300,
     tier: 2,
     kind: 'combo',
     comboTags: ['yarn', 'static'],
@@ -108,7 +108,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'combo_nip_napalm',
     title: 'Spicy Nip Napalm',
     description: 'Catnip Inferno leaves a burning cloud & shreds 25% more armor!',
-    cost: 70,
+    cost: 300,
     tier: 2,
     kind: 'combo',
     comboTags: ['catnip', 'burn'],
@@ -119,7 +119,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'combo_pinball_paw',
     title: 'Pinball Paw-pocalypse',
     description: 'Yarn Bowling slams knock further, stun longer, & trigger 2x damage!',
-    cost: 70,
+    cost: 300,
     tier: 2,
     kind: 'combo',
     comboTags: ['yarn', 'hiss'],
@@ -130,7 +130,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'combo_purr_reactor',
     title: 'Purr-Reactor Overload',
     description: 'ALL Status Combos deal +45% dmg & refund 0.5s on both Power cooldowns!',
-    cost: 80,
+    cost: 350,
     tier: 2,
     kind: 'combo',
     tags: ['zoomies'],
@@ -142,7 +142,7 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
     id: 'shot_gatling_beans',
     title: 'Gatling Toe-Beans',
     description: 'Basic paw-shot fires +60% faster with +1 Split-Shot & +25% crit mult!',
-    cost: 95,
+    cost: 450,
     tier: 3,
     kind: 'shot',
     tags: ['zoomies'],
@@ -151,8 +151,8 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
   {
     id: 'shot_prismatic_paws',
     title: 'Prismatic Paw-Bolts',
-    description: 'Every 3rd shot applies a random combo tag + pierces 2 + ricochets 2!',
-    cost: 105,
+    description: 'Every 3rd shot applies a random combo tag + pierce 2 (-30%/hit) + ricochet 2!',
+    cost: 550,
     tier: 4,
     kind: 'shot',
     tags: ['static', 'burn', 'catnip'],
@@ -160,13 +160,13 @@ export const APEX_EVOLUTIONS: ApexEvolutionDef[] = [
   },
 ];
 
-export const STAT_TRAIN_BASE_COST = 30;
+export const STAT_TRAIN_BASE_COST = 120;
 
 export function getStatTrainCost(
   stat: 'dmg' | 'hp' | 'haste' | 'combo',
   count: number
 ): number {
-  return Math.round(STAT_TRAIN_BASE_COST * Math.pow(1.42, count));
+  return Math.round((STAT_TRAIN_BASE_COST * Math.pow(1.65, count)) / 5) * 5;
 }
 
 export function getAvailableApexForKitten(kitten: KittenState): ApexEvolutionDef[] {
@@ -232,7 +232,7 @@ export function generateDraftCards(
     {
       id: `shot_pierce_${round}`,
       title: 'Sushi-Skewer Nails',
-      subtitle: 'Paw-Shots pierce +1 foe & +15% Crit',
+      subtitle: 'Paw-Shots pierce +1 foe (-30% dmg/hit) & +15% Crit',
       category: 'shot',
       tags: [],
       rarity: 'rare',
