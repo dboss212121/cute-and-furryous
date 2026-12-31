@@ -1,4 +1,11 @@
-import { FUR_PALETTES, TAG_META, TILE_SIZE } from './constants';
+import {
+  FUR_PALETTES,
+  getHomeRepairCost,
+  getTowerRepairCost,
+  HOME_AURA_RADIUS,
+  TAG_META,
+  TILE_SIZE,
+} from './constants';
 import { ENEMY_DEFS } from './enemies';
 import { getEraDef } from './eras';
 import { canPlaceTower } from './pathfinding';
@@ -16,9 +23,16 @@ import type {
   TowerState,
 } from './types';
 
+export interface CameraState {
+  cx: number; // world px center X
+  cy: number; // world px center Y
+  zoom: number;
+}
+
 export interface RenderOptions {
   selectedTowerType: TowerId | null;
   selectedTowerUid: string | null;
+  selectedHome?: boolean;
   hoverCell: { gx: number; gy: number } | null;
   localPlayerId: string;
 }
@@ -31,20 +45,40 @@ export interface WorldTransform {
   worldH: number;
 }
 
+export function getFitScale(
+  state: GameState,
+  canvasW: number,
+  canvasH: number,
+  topPad = 62,
+  bottomPad = 104
+): number {
+  const worldW = state.gridW * TILE_SIZE;
+  const worldH = state.gridH * TILE_SIZE;
+  const availW = Math.max(120, canvasW - 14);
+  const availH = Math.max(120, canvasH - topPad - bottomPad);
+  return Math.min(availW / worldW, availH / worldH);
+}
+
 export function computeWorldTransform(
   state: GameState,
   canvasW: number,
   canvasH: number,
-  topPad = 56,
-  bottomPad = 100
+  topPad = 62,
+  bottomPad = 104,
+  camera?: CameraState | null
 ): WorldTransform {
   const worldW = state.gridW * TILE_SIZE;
   const worldH = state.gridH * TILE_SIZE;
-  const availW = Math.max(120, canvasW - 12);
-  const availH = Math.max(120, canvasH - topPad - bottomPad);
-  const scale = Math.min(availW / worldW, availH / worldH);
-  const offsetX = (canvasW - worldW * scale) / 2;
-  const offsetY = topPad + (availH - worldH * scale) / 2;
+  const fit = getFitScale(state, canvasW, canvasH, topPad, bottomPad);
+  if (!camera) {
+    const offsetX = (canvasW - worldW * fit) / 2;
+    const offsetY = topPad + (Math.max(120, canvasH - topPad - bottomPad) - worldH * fit) / 2;
+    return { scale: fit, offsetX, offsetY, worldW, worldH };
+  }
+  const scale = camera.zoom;
+  const viewMidY = topPad + Math.max(120, canvasH - topPad - bottomPad) / 2;
+  const offsetX = canvasW / 2 - camera.cx * scale;
+  const offsetY = viewMidY - camera.cy * scale;
   return { scale, offsetX, offsetY, worldW, worldH };
 }
 
@@ -112,7 +146,42 @@ export function renderGame(
   // Era-textured floor tiles
   drawFloorTiles(ctx, state, eraDef);
 
-  // Spawn doorways with glowing chevron arrows
+  // Show 2-tile doorway no-build buffer zones when placing a tower during Day
+  const activeKeySet = new Set(state.spawns.map((s) => `${s.x},${s.y}`));
+  const pool = state.spawnPool ?? state.spawns;
+  if (state.phase === 'day' && opts.selectedTowerType) {
+    ctx.save();
+    for (let gy = 0; gy < state.gridH; gy++) {
+      for (let gx = 0; gx < state.gridW; gx++) {
+        if (pool.some((s) => Math.max(Math.abs(s.x - gx), Math.abs(s.y - gy)) <= 1)) {
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+          ctx.fillRect(gx * TILE_SIZE + 2, gy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  // Inactive spawn pool doors (dim dashed frames during Day so players plan choke points!)
+  if (state.phase === 'day') {
+    for (const s of pool) {
+      if (activeKeySet.has(`${s.x},${s.y}`)) continue;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      roundRect(ctx, s.x * TILE_SIZE + 4, s.y * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8, 8);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(254, 243, 199, 0.45)';
+      ctx.font = 'bold 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DOOR', (s.x + 0.5) * TILE_SIZE, (s.y + 0.5) * TILE_SIZE);
+      ctx.restore();
+    }
+  }
+
+  // Active Spawn doorways with pulsing inward arrows
   for (const s of state.spawns) {
     drawSpawnDoorway(ctx, state, s.x, s.y, now);
   }
@@ -133,7 +202,7 @@ export function renderGame(
       gy,
       state.coreGx,
       state.coreGy,
-      state.spawns,
+      pool,
       state.obstacles,
       state.towers
     );
@@ -209,7 +278,7 @@ export function renderGame(
   }
 
   // House Core (Sam & Maya sleeping under cozy era home!)
-  drawHouseCore(ctx, state, eraDef, now);
+  drawHouseCore(ctx, state, eraDef, now, Boolean(opts.selectedHome));
 
   // Selected tower range ring
   if (opts.selectedTowerUid) {
@@ -228,7 +297,7 @@ export function renderGame(
     }
   }
 
-  // Towers (with Day upgrade/fuse call-out arrows!)
+  // Towers (with Day upgrade/fuse/repair call-out arrows!)
   for (const tw of state.towers) {
     const canUp =
       state.phase === 'day' &&
@@ -238,7 +307,11 @@ export function renderGame(
       canUp &&
       tw.level === 4 &&
       state.synergyLinks.some((l) => l.aId === tw.id || l.bId === tw.id);
-    drawTower(ctx, tw, opts.selectedTowerUid === tw.id, canUp, canFuse, now);
+    const needsFix =
+      state.phase === 'day' &&
+      tw.hp < tw.maxHp * 0.95 &&
+      state.houseGold >= getTowerRepairCost(TOWER_DEFS[tw.type].cost, tw.hp, tw.maxHp);
+    drawTower(ctx, tw, opts.selectedTowerUid === tw.id, canUp, canFuse, needsFix, now);
   }
 
   // XP Orbs (sparkling gems)
@@ -389,6 +462,12 @@ export function renderGame(
   }
 
   ctx.restore();
+
+  // Screen-space Night awareness HUD: offscreen Home/Boss arrows + corner Mini-Map
+  if (state.phase === 'night') {
+    drawOffscreenIndicators(ctx, state, canvasW, canvasH, t, now);
+    drawMiniMap(ctx, state, canvasW, canvasH, t, opts.localPlayerId, now);
+  }
 }
 
 function drawEraScenery(
@@ -893,32 +972,42 @@ function drawSpawnDoorway(
   const sx = (gx + 0.5) * TILE_SIZE;
   const sy = (gy + 0.5) * TILE_SIZE;
   const pulse = 0.55 + Math.sin(now * 4.5) * 0.25;
-  const dir = gx < state.coreGx ? 1 : -1;
+  let dx = 0;
+  let dy = 0;
+  if (gx === 0) dx = 1;
+  else if (gx === state.gridW - 1) dx = -1;
+  else if (gy === 0) dy = 1;
+  else if (gy === state.gridH - 1) dy = -1;
+  else dx = gx < state.coreGx ? 1 : -1;
 
   ctx.save();
-  ctx.fillStyle = `rgba(244, 63, 94, ${state.phase === 'night' ? 0.36 : 0.24})`;
+  ctx.fillStyle = `rgba(244, 63, 94, ${state.phase === 'night' ? 0.36 : 0.26})`;
   roundRect(ctx, gx * TILE_SIZE + 2, gy * TILE_SIZE + 2, TILE_SIZE - 4, TILE_SIZE - 4, 9);
   ctx.fill();
   ctx.strokeStyle = `rgba(251, 113, 133, ${pulse})`;
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
 
-  // Animated inward chevron
-  const shift = Math.sin(now * 6) * 3 * dir;
+  // Animated inward chevron rotated for all 4 edges!
+  const bob = Math.sin(now * 6) * 3;
+  ctx.save();
+  ctx.translate(sx + dx * bob, sy + dy * bob);
+  ctx.rotate(Math.atan2(dy, dx));
   ctx.strokeStyle = '#ffe4e6';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.6;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(sx - 5 * dir + shift, sy - 6);
-  ctx.lineTo(sx + 2 * dir + shift, sy);
-  ctx.lineTo(sx - 5 * dir + shift, sy + 6);
+  ctx.moveTo(-5, -6);
+  ctx.lineTo(3, 0);
+  ctx.lineTo(-5, 6);
   ctx.stroke();
+  ctx.restore();
 
   ctx.fillStyle = '#fecdd3';
   ctx.font = '900 8px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('IN!', sx, sy + 14);
+  ctx.fillText('IN!', sx, sy + (dy === -1 ? -13 : 15));
   ctx.restore();
 }
 
@@ -1012,18 +1101,64 @@ function drawHouseCore(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   eraDef: ReturnType<typeof getEraDef>,
-  now: number
+  now: number,
+  selectedHome: boolean
 ) {
   const cx = (state.coreGx + 0.5) * TILE_SIZE;
   const cy = (state.coreGy + 0.5) * TILE_SIZE;
   const breath = Math.sin(now * 2.2) * 1.4;
+  const hu = state.homeUpgrades ?? { health: 0, armor: 0, aura: 0, attack: 0 };
 
   ctx.save();
+  // Cozy Aura ring around Home
+  if (hu.aura > 0 || selectedHome) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, HOME_AURA_RADIUS, 0, Math.PI * 2);
+    ctx.fillStyle = hu.aura > 0 ? `rgba(192, 132, 252, ${selectedHome ? 0.14 : 0.06})` : 'rgba(253, 224, 71, 0.06)';
+    ctx.fill();
+    ctx.strokeStyle = hu.aura > 0 ? 'rgba(192, 132, 252, 0.55)' : 'rgba(253, 224, 71, 0.45)';
+    ctx.lineWidth = selectedHome ? 2.4 : 1.6;
+    ctx.setLineDash([8, 6]);
+    ctx.lineDashOffset = -now * 16;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hit flash ring when Home is under attack!
+  if ((state.homeHitFlash ?? 0) > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 40 + Math.sin(now * 22) * 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+    ctx.fill();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+  }
+
+  // Selection ring during Day
+  if (selectedHome) {
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    roundRect(ctx, cx - 32, cy - 28, 64, 58, 12);
+    ctx.stroke();
+  }
+
   // Soft cozy glow halo
   ctx.beginPath();
   ctx.arc(cx, cy, 35 + breath, 0, Math.PI * 2);
   ctx.fillStyle = hexAlpha(eraDef.theme.coreColor, 0.22);
   ctx.fill();
+
+  // Health Upgrade visual: Sandbags / timber / stone foundation
+  if (hu.health >= 1) {
+    ctx.fillStyle = hu.health >= 3 ? '#64748b' : '#b45309';
+    roundRect(ctx, cx - 32, cy - 18, 64, 46, 12);
+    ctx.fill();
+    ctx.strokeStyle = hu.health >= 5 ? '#fde047' : '#0f0a19';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+  }
 
   // Ground shadow
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
@@ -1055,6 +1190,23 @@ function drawHouseCore(
   ctx.strokeStyle = eraDef.theme.accent;
   ctx.lineWidth = 3;
   ctx.stroke();
+
+  // Armor Upgrade visual: steel plate trim, corner shields, battlements (Lv 5)
+  if (hu.armor >= 1) {
+    ctx.strokeStyle = hu.armor >= 4 ? '#f8fafc' : '#94a3b8';
+    ctx.lineWidth = hu.armor >= 3 ? 3 : 2;
+    ctx.strokeRect(cx - 23, cy - 21, 46, 42);
+    ctx.fillStyle = hu.armor >= 3 ? '#38bdf8' : '#cbd5e1';
+    for (const [rx, ry] of [[-24, -22], [20, -22], [-24, 18], [20, 18]]) {
+      ctx.fillRect(cx + rx, cy + ry, 4, 4);
+    }
+    if (hu.armor >= 5) {
+      ctx.fillStyle = '#e2e8f0';
+      for (let i = -2; i <= 2; i++) {
+        ctx.fillRect(cx + i * 9 - 2.5, cy - 27, 5, 4);
+      }
+    }
+  }
 
   // Pillow
   ctx.fillStyle = '#fef9c3';
@@ -1118,15 +1270,29 @@ function drawHouseCore(
   ctx.textBaseline = 'middle';
   ctx.fillText('HOME', cx, cy + 9);
 
-  // Era 2 Fairy lights
-  if (eraDef.id === 2) {
+  // Era 2 Fairy lights / Aura sparkles
+  if (eraDef.id === 2 || hu.aura >= 2) {
     const lights = ['#fde047', '#f472b6', '#4ade80', '#38bdf8'];
     for (let i = 0; i < 4; i++) {
       ctx.fillStyle = lights[i];
       ctx.beginPath();
-      ctx.arc(cx - 15 + i * 10, cy - 23 + Math.sin(now * 3 + i) * 1, 2.5, 0, Math.PI * 2);
+      ctx.arc(cx - 15 + i * 10, cy - 23 + Math.sin(now * 3 + i) * 1.2, hu.aura >= 4 ? 3 : 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Family Assist Turret perched on roof (Attack Lv 1+)
+  if (hu.attack >= 1) {
+    const tx = cx + 18;
+    const ty = cy - 21 + Math.sin(now * 4) * 1;
+    ctx.fillStyle = '#0f0a19';
+    ctx.fillRect(tx - 6, ty - 5, 12, 10);
+    ctx.fillStyle = hu.attack >= 4 ? '#facc15' : '#fb923c';
+    ctx.fillRect(tx - 4, ty - 3, 8, 6);
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '8px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('🥿', tx, ty + 3);
   }
 
   // Core HP bar
@@ -1137,6 +1303,38 @@ function drawHouseCore(
   ctx.fillStyle = frac > 0.5 ? '#4ade80' : frac > 0.25 ? '#facc15' : '#ef4444';
   roundRect(ctx, cx - 25.5, cy - 33.5, 51 * frac, 4.5, 2.5);
   ctx.fill();
+
+  // Day callout badge on Home (repair if damaged, else tap upgrade hint)
+  if (state.phase === 'day' && !selectedHome) {
+    const fixCost = getHomeRepairCost(state.houseHp, state.houseMaxHp);
+    if (fixCost > 0) {
+      const bob = Math.sin(now * 6) * 2.5;
+      ctx.fillStyle = '#0f0a19';
+      roundRect(ctx, cx - 24, cy - 52 + bob, 48, 13, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#fecdd3';
+      ctx.font = '900 8px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`🔧${fixCost}g`, cx, cy - 45.5 + bob);
+    } else if (state.houseGold >= 40) {
+      const bob = Math.sin(now * 4) * 2;
+      ctx.fillStyle = 'rgba(15, 10, 25, 0.85)';
+      roundRect(ctx, cx - 27, cy - 51 + bob, 54, 12, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#e9d5ff';
+      ctx.font = '900 7.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🏠 UPGRADE', cx, cy - 45 + bob);
+    }
+  }
   ctx.restore();
 }
 
@@ -1146,6 +1344,7 @@ function drawTower(
   selected: boolean,
   canUpgrade: boolean,
   canFuse: boolean,
+  needsFix: boolean,
   now: number
 ) {
   const def = TOWER_DEFS[tw.type];
@@ -1190,8 +1389,26 @@ function drawTower(
   ctx.lineWidth = tw.level >= 4 ? 2.4 : 1.5;
   ctx.strokeRect(-16.5, -16.5, 33, 33);
 
-  // Crisp 16-bit tower pixel sprite
-  drawTowerGraphic(ctx, tw.type, 0, -1, tw.angle, tw.level, tw.branch, fusion?.color ?? null, now);
+  // Crisp evolving tower pixel sprite
+  drawTowerGraphic(ctx, tw.type, 0, -2, tw.angle, tw.level, tw.branch, fusion?.color ?? null, now);
+
+  // Damaged cracks overlay so damaged towers stand out visually
+  if (tw.hp < tw.maxHp * 0.85) {
+    ctx.strokeStyle = 'rgba(15, 10, 25, 0.85)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -8);
+    ctx.lineTo(-4, -2);
+    ctx.lineTo(-7, 5);
+    ctx.stroke();
+    if (tw.hp < tw.maxHp * 0.5) {
+      ctx.beginPath();
+      ctx.moveTo(8, -10);
+      ctx.lineTo(3, -1);
+      ctx.lineTo(7, 6);
+      ctx.stroke();
+    }
+  }
 
   // Level badge
   ctx.fillStyle = '#0f0a19';
@@ -1202,27 +1419,31 @@ function drawTower(
   ctx.textBaseline = 'middle';
   ctx.fillText(fusion ? 'FUSED★' : `L${tw.level}${tw.branch ?? ''}`, 0, 17);
 
-  // Bobbing UPGRADE / FUSE call-out arrow during Day!
-  if (canFuse || canUpgrade) {
-    const bob = Math.sin(now * 7 + tw.gx) * 3.5;
+  // Bobbing FUSE / UPGRADE / REPAIR call-out arrow during Day!
+  if (canFuse || canUpgrade || needsFix) {
+    const bob = Math.sin(now * 7 + tw.gx) * 3;
+    const isFixOnly = needsFix && !canFuse && !canUpgrade;
+    const label = canFuse ? '★FUSE!' : canUpgrade ? '↑UP' : '🔧FIX';
+    const boxW = canFuse ? 44 : isFixOnly ? 32 : 24;
+    const color = canFuse ? '#fde047' : canUpgrade ? '#4ade80' : '#fb7185';
     ctx.fillStyle = '#0f0a19';
-    roundRect(ctx, canFuse ? -22 : -11, -35 + bob, canFuse ? 44 : 22, 13, 4);
+    roundRect(ctx, -boxW / 2, -36 + bob, boxW, 13, 4);
     ctx.fill();
-    ctx.strokeStyle = canFuse ? '#fde047' : '#4ade80';
+    ctx.strokeStyle = color;
     ctx.lineWidth = 1.6;
     ctx.stroke();
-    ctx.fillStyle = canFuse ? '#fde047' : '#86efac';
-    ctx.font = '900 8.5px monospace';
-    ctx.fillText(canFuse ? '★FUSE!' : '↑UP', 0, -28.5 + bob);
+    ctx.fillStyle = color;
+    ctx.font = '900 8px monospace';
+    ctx.fillText(label, 0, -29.5 + bob);
   }
 
   // HP bar if damaged
   if (tw.hp < tw.maxHp) {
     const frac = Math.max(0, tw.hp / Math.max(1, tw.maxHp));
     ctx.fillStyle = '#140f1f';
-    ctx.fillRect(-16, -24, 32, 4);
-    ctx.fillStyle = frac > 0.5 ? '#4ade80' : '#fb7185';
-    ctx.fillRect(-15, -23, 30 * frac, 2);
+    ctx.fillRect(-16, -24, 32, 4.5);
+    ctx.fillStyle = frac > 0.5 ? '#4ade80' : frac > 0.25 ? '#facc15' : '#fb7185';
+    ctx.fillRect(-15, -23, 30 * frac, 2.5);
   }
   ctx.restore();
 }
@@ -1233,12 +1454,12 @@ function drawTowerGraphic(
   cx: number,
   cy: number,
   _angle: number,
-  _level: number,
-  _branch: 'A' | 'B' | null,
+  level: number,
+  branch: 'A' | 'B' | null,
   fusionColor: string | null,
   now: number
 ) {
-  const spr = getTowerSprite(type, fusionColor);
+  const spr = getTowerSprite(type, fusionColor, level, branch, Boolean(fusionColor));
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   const wobble = type === 'scratching_post' ? Math.sin(now * 10) * 1.2 : 0;
@@ -1294,8 +1515,27 @@ function drawKitten(
   const moving = Math.hypot(k.vx, k.vy) > 10;
   const walkFrame: 0 | 1 | 'nap' = isNap || k.downed ? 'nap' : moving && Math.floor(now * 8 + k.animTime) % 2 === 1 ? 1 : 0;
   const bob = moving ? Math.abs(Math.sin(k.animTime * 11)) * 2.5 : Math.sin(now * 3 + k.animTime) * 0.8;
-  const collarColor = POWER_DEFS[k.powers[0].id]?.color ?? '#f472b6';
-  const spr = getKittenSprite(k.fur, walkFrame, collarColor, k.flashTimer > 0);
+  const p1Color = POWER_DEFS[k.powers[0].id]?.color ?? '#f472b6';
+  const p2Color = POWER_DEFS[k.powers[1].id]?.color ?? '#facc15';
+  const armorTier: 0 | 1 | 2 | 3 =
+    k.maxHp >= 230 || k.maxShield >= 65 ? 3 : k.maxHp >= 180 || k.maxShield >= 40 ? 2 : k.maxHp >= 135 || k.maxShield >= 25 ? 1 : 0;
+  const modScore = k.basicShotMods.splitCount + k.basicShotMods.pierce + k.basicShotMods.ricochet;
+  const shotTier: 0 | 1 | 2 | 3 =
+    k.basicShotMods.gatlingApex || k.basicShotMods.prismaticApex
+      ? 3
+      : modScore >= 2 || Boolean(k.basicShotMods.statusOnThird)
+      ? 2
+      : modScore >= 1
+      ? 1
+      : 0;
+  const hasApex = k.purchasedApexIds.length > 0;
+  const spr = getKittenSprite(k.fur, walkFrame, p1Color, k.flashTimer > 0, {
+    armorTier,
+    shotTier,
+    p1Color,
+    p2Color,
+    hasApex,
+  });
   const flip = k.vx < -8;
 
   ctx.save();
@@ -1303,12 +1543,12 @@ function drawKitten(
 
   // Crisp pixel oval ground shadow
   ctx.fillStyle = 'rgba(10,6,20,0.42)';
-  ctx.fillRect(-13, 12, 26, 6);
+  ctx.fillRect(-15, 13, 30, 6);
 
   // Haste aura
   if (k.stats.hasteTimer > 0) {
     ctx.beginPath();
-    ctx.arc(0, 0, 21 + Math.sin(now * 16) * 2, 0, Math.PI * 2);
+    ctx.arc(0, 0, 23 + Math.sin(now * 16) * 2, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(192,132,252,0.9)';
     ctx.lineWidth = 2.5;
     ctx.setLineDash([4, 3]);
@@ -1319,7 +1559,7 @@ function drawKitten(
   // Local player chunky highlight ring
   if (isLocal) {
     ctx.beginPath();
-    ctx.ellipse(0, 12, 16, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 14, 18, 7.5, 0, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
@@ -1327,25 +1567,19 @@ function drawKitten(
 
   if (k.downed) ctx.globalAlpha = 0.6;
 
-  // Draw crisp 16-bit kitten sprite
+  // Draw crisp 24x24 evolving Metroid-style kitten sprite
   ctx.save();
   ctx.translate(0, -bob);
   if (flip) ctx.scale(-1, 1);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(spr, -18, -18, 36, 36);
+  ctx.drawImage(spr, -21, -22, 42, 42);
   ctx.restore();
-
-  if (k.purchasedApexIds.length > 0) {
-    ctx.font = '12px system-ui';
-    ctx.textAlign = 'center';
-    ctx.fillText('👑', 0, -20);
-  }
 
   if (isNap) {
     const zOff = (now * 16) % 18;
     ctx.fillStyle = '#e0f2fe';
     ctx.font = 'bold 10px monospace';
-    ctx.fillText('Zzz', 15, -12 - zOff);
+    ctx.fillText('Zzz', 17, -14 - zOff);
   }
 
   // Prominent Upgrade / Boss Evolve call-out badge above kitten!
@@ -1355,7 +1589,7 @@ function drawKitten(
     const pulseY = Math.sin(now * 6.5) * 3;
     const label = hasBossEvolve ? '👑EVOLVE!' : '↑UPGRADE!';
     ctx.fillStyle = '#0f0a19';
-    roundRect(ctx, -31, -48 + pulseY, 62, 14, 4);
+    roundRect(ctx, -31, -52 + pulseY, 62, 14, 4);
     ctx.fill();
     ctx.strokeStyle = hasBossEvolve ? '#fde047' : '#4ade80';
     ctx.lineWidth = 2;
@@ -1364,7 +1598,7 @@ function drawKitten(
     ctx.font = '900 8.5px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, 0, -41 + pulseY);
+    ctx.fillText(label, 0, -45 + pulseY);
   }
 
   ctx.globalAlpha = 1;
@@ -1531,4 +1765,154 @@ function hexAlpha(hex: string, alpha: number): string {
   const g = parseInt(clean.slice(2, 4), 16) || 200;
   const b = parseInt(clean.slice(4, 6), 16) || 100;
   return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function drawOffscreenIndicators(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  canvasW: number,
+  canvasH: number,
+  t: WorldTransform,
+  now: number
+) {
+  const padX = 24;
+  const padTop = 76;
+  const padBot = 104;
+  const drawEdgeArrow = (wx: number, wy: number, color: string, label: string, pulse: boolean) => {
+    const sx = t.offsetX + wx * t.scale;
+    const sy = t.offsetY + wy * t.scale;
+    if (sx >= -10 && sx <= canvasW + 10 && sy >= 20 && sy <= canvasH - 40) return;
+
+    const midX = canvasW / 2;
+    const midY = (padTop + (canvasH - padBot)) / 2;
+    const ang = Math.atan2(sy - midY, sx - midX);
+    const maxDx = canvasW / 2 - padX;
+    const maxDy = (canvasH - padTop - padBot) / 2;
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    const tx = Math.abs(cos) > 0.001 ? maxDx / Math.abs(cos) : Infinity;
+    const ty = Math.abs(sin) > 0.001 ? maxDy / Math.abs(sin) : Infinity;
+    const distEdge = Math.min(tx, ty);
+    const ex = midX + cos * distEdge;
+    const ey = midY + sin * distEdge;
+
+    ctx.save();
+    ctx.translate(ex, ey);
+    if (pulse) {
+      const s = 1 + Math.sin(now * 16) * 0.2;
+      ctx.scale(s, s);
+    }
+    ctx.fillStyle = '#0f0a19';
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Directional chevron on outside edge
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(12, -5.5);
+    ctx.lineTo(12, 5.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.font = '11px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 1);
+    ctx.restore();
+  };
+
+  // Home arrow (flashes bright red when attacked!)
+  const coreX = (state.coreGx + 0.5) * TILE_SIZE;
+  const coreY = (state.coreGy + 0.5) * TILE_SIZE;
+  const attacked = (state.homeHitFlash ?? 0) > 0;
+  drawEdgeArrow(coreX, coreY, attacked ? '#ef4444' : '#4ade80', attacked ? '❗' : '🏠', attacked);
+
+  // Active Boss arrows
+  for (const e of state.enemies) {
+    if (!e.isBoss) continue;
+    drawEdgeArrow(e.x, e.y, '#facc15', '👑', true);
+  }
+}
+
+function drawMiniMap(
+  ctx: CanvasRenderingContext2D,
+  state: GameState,
+  canvasW: number,
+  canvasH: number,
+  t: WorldTransform,
+  localPlayerId: string,
+  now: number
+) {
+  const maxW = canvasW < 500 ? 94 : 118;
+  const maxH = canvasW < 500 ? 68 : 84;
+  const scale = Math.min(maxW / t.worldW, maxH / t.worldH);
+  const mw = Math.round(t.worldW * scale);
+  const mh = Math.round(t.worldH * scale);
+  const mx = 10;
+  const my = canvasH - mh - 14;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 10, 28, 0.82)';
+  roundRect(ctx, mx - 3, my - 3, mw + 6, mh + 6, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Active spawn doors
+  ctx.fillStyle = '#fb7185';
+  for (const s of state.spawns) {
+    ctx.fillRect(
+      mx + s.x * TILE_SIZE * scale,
+      my + s.y * TILE_SIZE * scale,
+      Math.max(3, TILE_SIZE * scale),
+      Math.max(3, TILE_SIZE * scale)
+    );
+  }
+
+  // Towers
+  ctx.fillStyle = '#94a3b8';
+  for (const tw of state.towers) {
+    ctx.fillRect(mx + tw.x * scale - 1.5, my + tw.y * scale - 1.5, 3, 3);
+  }
+
+  // Enemies & Bosses
+  for (const e of state.enemies) {
+    ctx.fillStyle = e.isBoss ? '#facc15' : '#ef4444';
+    const sz = e.isBoss ? 5 : 2.5;
+    ctx.fillRect(mx + e.x * scale - sz / 2, my + e.y * scale - sz / 2, sz, sz);
+  }
+
+  // Home
+  const coreX = (state.coreGx + 0.5) * TILE_SIZE;
+  const coreY = (state.coreGy + 0.5) * TILE_SIZE;
+  ctx.fillStyle = (state.homeHitFlash ?? 0) > 0 && Math.sin(now * 20) > 0 ? '#ef4444' : '#4ade80';
+  ctx.fillRect(mx + coreX * scale - 3, my + coreY * scale - 3, 6, 6);
+
+  // Kittens
+  for (const k of state.kittens) {
+    ctx.fillStyle = k.id === localPlayerId ? '#fef08a' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(mx + k.x * scale, my + k.y * scale, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Live Camera Viewport rectangle
+  const vx = Math.max(0, (-t.offsetX / t.scale) * scale);
+  const vy = Math.max(0, (-t.offsetY / t.scale) * scale);
+  const vw = Math.min(mw - vx, (canvasW / t.scale) * scale);
+  const vh = Math.min(mh - vy, (canvasH / t.scale) * scale);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(mx + vx, my + vy, Math.max(4, vw), Math.max(4, vh));
+
+  ctx.restore();
 }

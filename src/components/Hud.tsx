@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BookOpen, Copy, HelpCircle, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock } from 'lucide-react';
+import { BookOpen, Copy, HelpCircle, Home, Moon, Save, Sparkles, Volume2, VolumeX, Lock, Wrench, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { getHomeRepairCost, getTowerRepairCost } from '../game/constants';
 import { getEraDef } from '../game/eras';
 import { POWER_DEFS } from '../game/powers';
 import { TOWER_DEFS, TOWER_LIST } from '../game/towers';
@@ -16,6 +17,11 @@ interface HudProps {
   onOpenUpgrades: (tab: 'draft' | 'apex' | 'train') => void;
   onOpenHelp: () => void;
   onOpenComic: () => void;
+  onOpenHome: () => void;
+  onRepairAll: () => void;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onFitMap: () => void;
   onReadyNap: () => void;
   onCastPower: (slot: 0 | 1) => void;
   onMoveInput: (dx: number, dy: number) => void;
@@ -35,6 +41,11 @@ export const Hud: React.FC<HudProps> = ({
   onOpenUpgrades,
   onOpenHelp,
   onOpenComic,
+  onOpenHome,
+  onRepairAll,
+  onZoomIn,
+  onZoomOut,
+  onFitMap,
   onReadyNap,
   onCastPower,
   onMoveInput,
@@ -53,6 +64,12 @@ export const Hud: React.FC<HudProps> = ({
   const upgradableTowers = state.towers.filter(
     (tw) => tw.level < 5 && state.houseGold >= TOWER_DEFS[tw.type].cost * [0, 1.0, 1.75, 2.8, 4.2][tw.level]
   ).length;
+  const homeFixCost = getHomeRepairCost(state.houseHp, state.houseMaxHp);
+  const towerFixCost = state.towers.reduce(
+    (sum, tw) => sum + getTowerRepairCost(TOWER_DEFS[tw.type].cost, tw.hp, tw.maxHp),
+    0
+  );
+  const totalFixCost = homeFixCost + towerFixCost;
 
   // Vampire Survivors floating tethered joystick with multi-layer stuck-input failsafes
   const [hasDraggedOnce, setHasDraggedOnce] = useState(false);
@@ -198,7 +215,7 @@ export const Hud: React.FC<HudProps> = ({
           <div className="flex items-center gap-2 rounded-xl bg-slate-950/85 backdrop-blur border border-white/15 px-2.5 py-1 shadow-lg">
             <div>
               <div className="text-[10px] font-black text-amber-300 leading-none">
-                R{state.round}/{state.maxRound} • E{state.era}
+                R{state.round}/{state.maxRound} • E{state.era} • {state.spawns.length}🚪
               </div>
               <div className="text-[9px] text-white/70 truncate max-w-[110px]">{eraDef.name}</div>
             </div>
@@ -280,6 +297,38 @@ export const Hud: React.FC<HudProps> = ({
           </div>
         </div>
 
+        {/* Day compact zoom controls (top-right) */}
+        {state.phase === 'day' && (
+          <div className="mx-auto max-w-5xl flex justify-end mt-1.5 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-1 rounded-xl bg-slate-950/85 border border-white/15 p-1 shadow-lg">
+              <button
+                onClick={onZoomOut}
+                className="rounded-lg bg-white/10 hover:bg-white/20 p-1 text-amber-200"
+                title="Zoom Out"
+                aria-label="Zoom out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={onFitMap}
+                className="rounded-lg bg-white/10 hover:bg-white/20 px-1.5 py-0.5 text-[10px] font-black text-amber-100 flex items-center gap-0.5"
+                title="Fit Map"
+                aria-label="Fit map"
+              >
+                <Maximize2 className="w-3 h-3" /> Fit
+              </button>
+              <button
+                onClick={onZoomIn}
+                className="rounded-lg bg-white/10 hover:bg-white/20 p-1 text-amber-200"
+                title="Zoom In"
+                aria-label="Zoom in"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Era / Boss banners */}
         {state.eraBannerTimer > 0 && (
           <div className="mx-auto mt-2 max-w-md rounded-xl bg-amber-500/95 text-slate-950 px-3 py-1.5 text-center text-xs font-black shadow-xl animate-bounce">
@@ -293,7 +342,7 @@ export const Hud: React.FC<HudProps> = ({
         )}
       </div>
 
-      {/* DAY PHASE BOTTOM DOCK: Towers + Upgrade Shop + Cat Nap! */}
+      {/* DAY PHASE BOTTOM DOCK: Towers + Upgrade Shop + Home + Repair All + Cat Nap! */}
       {state.phase === 'day' && (
         <div className="fixed bottom-0 left-0 right-0 z-20 p-1.5 sm:p-2 pointer-events-none">
           <div className="mx-auto max-w-4xl flex flex-col gap-1.5 pointer-events-auto">
@@ -322,6 +371,25 @@ export const Hud: React.FC<HudProps> = ({
                     className="rounded-xl px-3 py-1.5 text-xs font-black flex items-center gap-1.5 shadow-[0_3px_0_#0f0a19] border-2 border-white/25 bg-slate-900/95 text-amber-200 active:scale-95"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> {hasApex ? 'Apex & XP Shop' : 'XP Training'}
+                  </button>
+                )}
+                <button
+                  onClick={onOpenHome}
+                  className="rounded-xl px-2.5 py-1.5 text-xs font-black flex items-center gap-1 shadow-[0_3px_0_#0f0a19] border-2 border-purple-300/60 bg-purple-950/95 text-purple-100 hover:bg-purple-900 active:scale-95"
+                >
+                  <Home className="w-3.5 h-3.5 text-amber-300" /> Home
+                </button>
+                {totalFixCost > 0 && (
+                  <button
+                    disabled={state.houseGold < totalFixCost}
+                    onClick={onRepairAll}
+                    className={`rounded-xl px-2.5 py-1.5 text-xs font-black flex items-center gap-1 shadow-[0_3px_0_#0f0a19] border-2 active:scale-95 ${
+                      state.houseGold >= totalFixCost
+                        ? 'border-emerald-200 bg-emerald-600 text-white hover:bg-emerald-500'
+                        : 'border-white/15 bg-slate-800 text-white/40'
+                    }`}
+                  >
+                    <Wrench className="w-3.5 h-3.5" /> Fix All ({totalFixCost}g)
                   </button>
                 )}
                 {upgradableTowers > 0 && (
@@ -428,10 +496,10 @@ export const Hud: React.FC<HudProps> = ({
           )}
 
           <div className="fixed bottom-0 left-0 right-0 z-20 pointer-events-none p-3 flex items-end justify-between">
-            {/* Subtle drag hint until first drag */}
+            {/* Subtle drag hint until first drag (positioned cleanly above corner Mini-Map!) */}
             <div className="min-w-[80px]">
               {!hasDraggedOnce && (
-                <div className="rounded-full bg-slate-950/75 border border-white/20 px-3 py-1.5 text-[10px] font-bold text-amber-200 shadow">
+                <div className="fixed bottom-[94px] sm:bottom-[110px] left-2.5 rounded-full bg-slate-950/85 border border-white/25 px-3 py-1 text-[10px] font-bold text-amber-200 shadow-lg">
                   👆 Hold &amp; drag anywhere to move
                 </div>
               )}

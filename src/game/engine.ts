@@ -2,7 +2,15 @@ import {
   COMBO_PUNS,
   COOP_COUNT_SCALE_PER_PLAYER,
   COOP_HP_SCALE_PER_PLAYER,
+  createDefaultHomeUpgrades,
   ERA_MOVE_PUNS,
+  getHomeRepairCost,
+  getHomeUpgradeCost,
+  getTowerRepairCost,
+  HOME_ATTACK_RANGE,
+  HOME_ATTACK_RATE,
+  HOME_AURA_RADIUS,
+  HOME_MAX_LEVEL,
   MAX_CAMPAIGN_ROUND,
   NAP_DURATION,
   PUN_POPUPS,
@@ -10,7 +18,7 @@ import {
   TILE_SIZE,
 } from './constants';
 import { buildWaveQueue, ENEMY_DEFS, getRoundScaleFactor } from './enemies';
-import { getEraDef, getEraForRound, getNapQuipForRound } from './eras';
+import { getEraDef, getEraForRound, getNapQuipForRound, pickActiveSpawns } from './eras';
 import {
   buildBlockedSet,
   canPlaceTower,
@@ -30,6 +38,7 @@ import type {
   EraCheckpoint,
   EraId,
   GameState,
+  HomeUpgrades,
   KittenState,
   PlayerInitConfig,
   PowerSlot,
@@ -198,6 +207,7 @@ export class GameEngine {
 
     const isSandbox = Boolean(options?.isSandbox && eraId > 1);
     const startGold = eraDef.sandboxGold * (1 + (configs.length - 1) * 0.35);
+    const initialSpawns = pickActiveSpawns(eraDef, eraDef.startRound, seed, '');
 
     this.state = {
       phase: 'day',
@@ -209,11 +219,17 @@ export class GameEngine {
       tileSize: TILE_SIZE,
       coreGx: eraDef.coreGx,
       coreGy: eraDef.coreGy,
-      spawns: eraDef.spawns.map((s) => ({ ...s })),
+      spawns: initialSpawns.spawns,
+      spawnPool: eraDef.spawnPool.map((s) => ({ ...s })),
+      lastSpawnKey: initialSpawns.key,
       obstacles: eraDef.obstacles.map((o) => ({ ...o })),
       houseHp: 140 + (eraId - 1) * 40,
       houseMaxHp: 140 + (eraId - 1) * 40,
       houseGold: Math.round(startGold),
+      homeUpgrades: createDefaultHomeUpgrades(),
+      homeSpentGold: 0,
+      homeHitFlash: 0,
+      homeAttackCooldown: 0,
       kittens,
       towers: [],
       synergyLinks: [],
@@ -277,6 +293,16 @@ export class GameEngine {
 
   private restoreFromSave(save: SavePayload): GameState {
     const eraDef = getEraDef(save.era);
+    const seed = 1337 + save.round;
+    const picked = pickActiveSpawns(eraDef, save.round, seed, '');
+    const safeTowers = save.towers
+      .map((t) => ({ ...t }))
+      .filter((t) => {
+        if (t.gx < 0 || t.gy < 0 || t.gx >= eraDef.gridW || t.gy >= eraDef.gridH) return false;
+        if (t.gx === eraDef.coreGx && t.gy === eraDef.coreGy) return false;
+        if (eraDef.spawnPool.some((s) => Math.max(Math.abs(s.x - t.gx), Math.abs(s.y - t.gy)) <= 1)) return false;
+        return true;
+      });
     return {
       phase: 'day',
       era: save.era,
@@ -287,17 +313,23 @@ export class GameEngine {
       tileSize: TILE_SIZE,
       coreGx: eraDef.coreGx,
       coreGy: eraDef.coreGy,
-      spawns: eraDef.spawns.map((s) => ({ ...s })),
+      spawns: picked.spawns,
+      spawnPool: eraDef.spawnPool.map((s) => ({ ...s })),
+      lastSpawnKey: picked.key,
       obstacles: eraDef.obstacles.map((o) => ({ ...o })),
       houseHp: save.houseHp || 140,
       houseMaxHp: save.houseMaxHp || 140,
       houseGold: save.houseGold,
+      homeUpgrades: save.homeUpgrades ? { ...save.homeUpgrades } : createDefaultHomeUpgrades(),
+      homeSpentGold: save.homeSpentGold ?? 0,
+      homeHitFlash: 0,
+      homeAttackCooldown: 0,
       kittens: save.kittens.map((raw) => {
         const c = cloneKitten(raw);
         c.bossEvolvesAvailable = c.bossEvolvesAvailable ?? 0;
         return c;
       }),
-      towers: save.towers.map((t) => ({ ...t })),
+      towers: safeTowers,
       synergyLinks: [],
       enemies: [],
       projectiles: [],
@@ -322,7 +354,7 @@ export class GameEngine {
       isSandbox: false,
       tickCount: 0,
       eraCheckpoint: save.eraCheckpoint,
-      seed: 1337 + save.round,
+      seed,
       lastBossDefeatedRound: 0,
       pendingSfx: [],
       eraGoldMultiplier: 1,
@@ -338,6 +370,8 @@ export class GameEngine {
       houseGold: this.state.houseGold,
       houseHp: this.state.houseHp,
       houseMaxHp: this.state.houseMaxHp,
+      homeUpgrades: { ...this.state.homeUpgrades },
+      homeSpentGold: this.state.homeSpentGold,
       kittens: this.state.kittens.map(cloneKitten),
       towers: this.state.towers.map((t) => ({ ...t })),
       eraCheckpoint: this.state.eraCheckpoint,
@@ -407,6 +441,8 @@ export class GameEngine {
       kittens: this.state.kittens.map(cloneKitten),
       maxRoundCleared: this.state.highestRoundCleared,
       unlockedTowers: TOWER_LIST.filter((id) => TOWER_DEFS[id].unlockRound <= this.state.round),
+      homeUpgrades: { ...this.state.homeUpgrades },
+      homeSpentGold: this.state.homeSpentGold,
     };
   }
 
@@ -487,7 +523,7 @@ export class GameEngine {
       gy,
       this.state.coreGx,
       this.state.coreGy,
-      this.state.spawns,
+      this.state.spawnPool,
       this.state.obstacles,
       this.state.towers
     );
@@ -583,6 +619,89 @@ export class GameEngine {
     return { ok: true, refund };
   }
 
+  public upgradeHome(track: keyof HomeUpgrades): { ok: boolean; reason?: string } {
+    if (this.state.phase !== 'day') return { ok: false, reason: 'Upgrade Home during Day!' };
+    const cur = this.state.homeUpgrades[track];
+    if (cur >= HOME_MAX_LEVEL) return { ok: false, reason: 'Already max level!' };
+    const cost = getHomeUpgradeCost(track, cur);
+    if (this.state.houseGold < cost) return { ok: false, reason: `Need ${cost}g!` };
+
+    this.state.houseGold -= cost;
+    this.state.homeSpentGold += cost;
+    this.state.homeUpgrades[track] = cur + 1;
+
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    if (track === 'health') {
+      this.state.houseMaxHp += 50;
+      this.state.houseHp = Math.min(this.state.houseMaxHp, this.state.houseHp + 50);
+      this.spawnText(coreX, coreY - 28, '🏠 +50 MAX HP!', '#4ade80', 14);
+    } else if (track === 'armor') {
+      this.spawnText(coreX, coreY - 28, '🛡️ +5 HOME ARMOR!', '#60a5fa', 14);
+    } else if (track === 'aura') {
+      this.spawnText(coreX, coreY - 28, '✨ COZY AURA UP!', '#c084fc', 14);
+    } else {
+      this.spawnText(coreX, coreY - 28, '🥿 ASSIST +15 DMG!', '#fb923c', 14);
+    }
+    this.spawnParticles(coreX, coreY, '#fde047', 10, 90);
+    this.sfx('upgrade');
+    return { ok: true };
+  }
+
+  public repairHome(): { ok: boolean; cost: number } {
+    if (this.state.phase !== 'day') return { ok: false, cost: 0 };
+    const cost = getHomeRepairCost(this.state.houseHp, this.state.houseMaxHp);
+    if (cost <= 0 || this.state.houseGold < cost) return { ok: false, cost };
+    this.state.houseGold -= cost;
+    this.state.houseHp = this.state.houseMaxHp;
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    this.spawnText(coreX, coreY - 24, `🏠 Repaired! (-${cost}g)`, '#4ade80', 13);
+    this.sfx('upgrade');
+    return { ok: true, cost };
+  }
+
+  public repairTower(towerUid: string): { ok: boolean; cost: number } {
+    if (this.state.phase !== 'day') return { ok: false, cost: 0 };
+    const t = this.state.towers.find((x) => x.id === towerUid);
+    if (!t) return { ok: false, cost: 0 };
+    const cost = getTowerRepairCost(TOWER_DEFS[t.type].cost, t.hp, t.maxHp);
+    if (cost <= 0 || this.state.houseGold < cost) return { ok: false, cost };
+    this.state.houseGold -= cost;
+    t.hp = t.maxHp;
+    this.spawnText(t.x, t.y - 20, `🔧 Repaired! (-${cost}g)`, '#4ade80', 12);
+    this.sfx('build');
+    return { ok: true, cost };
+  }
+
+  public getTotalRepairCost(): { total: number; homeCost: number; damagedTowers: number } {
+    const homeCost = getHomeRepairCost(this.state.houseHp, this.state.houseMaxHp);
+    let towerCost = 0;
+    let damagedTowers = 0;
+    for (const t of this.state.towers) {
+      const c = getTowerRepairCost(TOWER_DEFS[t.type].cost, t.hp, t.maxHp);
+      if (c > 0) {
+        towerCost += c;
+        damagedTowers++;
+      }
+    }
+    return { total: homeCost + towerCost, homeCost, damagedTowers };
+  }
+
+  public repairAll(): { ok: boolean; cost: number } {
+    if (this.state.phase !== 'day') return { ok: false, cost: 0 };
+    const { total } = this.getTotalRepairCost();
+    if (total <= 0 || this.state.houseGold < total) return { ok: false, cost: total };
+    this.state.houseGold -= total;
+    this.state.houseHp = this.state.houseMaxHp;
+    for (const t of this.state.towers) t.hp = t.maxHp;
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    this.spawnText(coreX, coreY - 26, `🔧 All Repaired! (-${total}g)`, '#4ade80', 14);
+    this.sfx('upgrade');
+    return { ok: true, cost: total };
+  }
+
   public pickDraft(playerId: string, draftIndex: number, cardId: string): boolean {
     const k = this.state.kittens.find((p) => p.id === playerId);
     if (!k) return false;
@@ -676,11 +795,6 @@ export class GameEngine {
       k.powers[0].cooldownRemaining = 0;
       k.powers[1].cooldownRemaining = 0;
     }
-    for (const t of this.state.towers) {
-      const st = getTowerComputedStats(t);
-      t.maxHp = st.maxHp;
-      t.hp = st.maxHp;
-    }
     this.sfx('nap');
   }
 
@@ -722,7 +836,16 @@ export class GameEngine {
     const eraDef = getEraDef(this.state.era);
     this.state.phase = 'day';
     this.state.round = eraDef.startRound;
+    this.state.homeUpgrades = cp?.homeUpgrades ? { ...cp.homeUpgrades } : createDefaultHomeUpgrades();
+    this.state.homeSpentGold = cp?.homeSpentGold ?? 0;
+    this.state.houseMaxHp = 140 + (this.state.era - 1) * 40 + this.state.homeUpgrades.health * 50;
     this.state.houseHp = this.state.houseMaxHp;
+    this.state.homeHitFlash = 0;
+    this.state.homeAttackCooldown = 0;
+    const picked = pickActiveSpawns(eraDef, this.state.round, this.state.seed, '');
+    this.state.spawns = picked.spawns;
+    this.state.spawnPool = eraDef.spawnPool.map((s) => ({ ...s }));
+    this.state.lastSpawnKey = picked.key;
     this.state.enemies = [];
     this.state.projectiles = [];
     this.state.hazards = [];
@@ -1074,6 +1197,7 @@ export class GameEngine {
 
     if (this.state.eraBannerTimer > 0) this.state.eraBannerTimer -= clampedDt;
     if (this.state.bossBannerTimer > 0) this.state.bossBannerTimer -= clampedDt;
+    if (this.state.homeHitFlash > 0) this.state.homeHitFlash = Math.max(0, this.state.homeHitFlash - clampedDt);
 
     // Update floating texts, particles, beams even during Day/Nap
     for (let i = this.state.floatingTexts.length - 1; i >= 0; i--) {
@@ -1156,8 +1280,12 @@ export class GameEngine {
 
       this.moveKitten(k, clampedDt);
 
-      // Basic auto-attack paw shot
-      const hasteMult = k.stats.hasteTimer > 0 ? 1.55 : 1.0;
+      // Basic auto-attack paw shot (+ Home Cozy Aura when nearby!)
+      const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+      const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+      const auraLv = this.state.homeUpgrades?.aura ?? 0;
+      const inHomeAura = auraLv > 0 && dist(k.x, k.y, coreX, coreY) <= HOME_AURA_RADIUS;
+      const hasteMult = (k.stats.hasteTimer > 0 ? 1.55 : 1.0) * (inHomeAura ? 1 + auraLv * 0.1 : 1.0);
       k.attackCooldown -= clampedDt * hasteMult;
       if (k.attackCooldown <= 0) {
         const target = this.findNearestEnemy(k.x, k.y, k.stats.attackRange);
@@ -1168,8 +1296,9 @@ export class GameEngine {
       }
     }
 
-    // 3. Update towers
+    // 3. Update towers + Home Family Assist defense
     this.updateTowers(clampedDt);
+    this.updateHomeDefense(clampedDt);
 
     // 4. Update hazards
     this.updateHazards(clampedDt);
@@ -1245,7 +1374,11 @@ export class GameEngine {
     }
 
     const levelScale = 1 + (k.level - 1) * 0.045;
-    const dmg = k.stats.attackDamage * levelScale * (count > 1 ? 0.85 : 1);
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    const auraLv = this.state.homeUpgrades?.aura ?? 0;
+    const auraDmgMult = auraLv > 0 && dist(k.x, k.y, coreX, coreY) <= HOME_AURA_RADIUS ? 1 + auraLv * 0.1 : 1.0;
+    const dmg = k.stats.attackDamage * levelScale * auraDmgMult * (count > 1 ? 0.85 : 1);
 
     for (let i = 0; i < count; i++) {
       const offset = (i - (count - 1) / 2) * spread;
@@ -1273,10 +1406,52 @@ export class GameEngine {
     this.sfx('pew');
   }
 
+  private updateHomeDefense(dt: number): void {
+    const atkLv = this.state.homeUpgrades?.attack ?? 0;
+    if (atkLv <= 0) return;
+    this.state.homeAttackCooldown -= dt;
+    if (this.state.homeAttackCooldown > 0) return;
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    const target = this.findNearestEnemy(coreX, coreY, HOME_ATTACK_RANGE);
+    if (!target) return;
+    const ang = Math.atan2(target.y - coreY, target.x - coreX);
+    const auraLv = this.state.homeUpgrades?.aura ?? 0;
+    const dmg = 15 * atkLv * (1 + auraLv * 0.1);
+    this.state.projectiles.push({
+      id: this.uid('pr'),
+      x: coreX + Math.cos(ang) * 18,
+      y: coreY + Math.sin(ang) * 18,
+      vx: Math.cos(ang) * 320,
+      vy: Math.sin(ang) * 320,
+      radius: 6,
+      damage: dmg,
+      color: '#fb923c',
+      from: 'tower',
+      sourceId: 'home_assist',
+      tags: ['hiss'],
+      pierceLeft: 0,
+      ricochetLeft: 0,
+      hitIds: [],
+      life: 0.9,
+      kind: 'acorn',
+    });
+    this.state.homeAttackCooldown = 1 / (HOME_ATTACK_RATE * (1 + auraLv * 0.1));
+    this.sfx('pew');
+  }
+
   private updateTowers(dt: number): void {
+    const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
+    const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
+    const homeAuraLv = this.state.homeUpgrades?.aura ?? 0;
     for (const t of this.state.towers) {
       const def = TOWER_DEFS[t.type];
-      const st = getTowerComputedStats(t);
+      const baseSt = getTowerComputedStats(t);
+      const inHomeAura = homeAuraLv > 0 && dist(t.x, t.y, coreX, coreY) <= HOME_AURA_RADIUS;
+      const homeAuraMult = inHomeAura ? 1 + homeAuraLv * 0.1 : 1.0;
+      const st = inHomeAura
+        ? { ...baseSt, damage: baseSt.damage * homeAuraMult, fireRate: baseSt.fireRate * homeAuraMult }
+        : baseSt;
       // Branch A Double-Walled Bunker slow regen
       if (t.type === 'cardboard_fort' && t.branch === 'A' && t.hp < t.maxHp) {
         t.hp = Math.min(t.maxHp, t.hp + 8 * dt);
@@ -2098,10 +2273,19 @@ export class GameEngine {
   }
 
   private damageHouse(dmg: number): void {
-    this.state.houseHp = Math.max(0, this.state.houseHp - dmg);
+    const blocked = (this.state.homeUpgrades?.armor ?? 0) * 5;
+    const actual = Math.max(1, dmg - blocked);
+    this.state.houseHp = Math.max(0, this.state.houseHp - actual);
+    this.state.homeHitFlash = 1.2;
     const coreX = (this.state.coreGx + 0.5) * TILE_SIZE;
     const coreY = (this.state.coreGy + 0.5) * TILE_SIZE;
-    this.spawnText(coreX, coreY - 26, `-${Math.round(dmg)}`, '#f43f5e', 14);
+    this.spawnText(
+      coreX,
+      coreY - 26,
+      blocked > 0 ? `-${Math.round(actual)} (🛡️${blocked})` : `-${Math.round(actual)}`,
+      '#f43f5e',
+      14
+    );
   }
 
   private updateXpOrbs(dt: number): void {
@@ -2162,10 +2346,7 @@ export class GameEngine {
     this.state.houseGold += clearBonus;
     this.waveGoldEarned += clearBonus;
 
-    // Slight House Core heal between rounds
-    this.state.houseHp = Math.min(this.state.houseMaxHp, this.state.houseHp + 18);
-
-    // Every round gives each kitten a free 3-card upgrade draft!
+    // Only kittens auto-heal between rounds; Home & Towers must be repaired or upgraded!
     for (const k of this.state.kittens) {
       k.pendingDrafts.push(generateDraftCards(k, clearedRound, this.rng));
       k.hp = k.maxHp;
@@ -2203,24 +2384,34 @@ export class GameEngine {
     const nextRound = clearedRound + 1;
     const unlockedTowerDef = Object.values(TOWER_DEFS).find((t) => t.unlockRound === nextRound);
 
-    // Check Era move!
+    // Check Era move vs spawn rotation!
     let movedToEra: string | undefined;
     let liquidatedGold: number | undefined;
+    let newSpawnsCount: number | undefined;
+    const prevSpawnCount = this.state.spawns.length;
     const nextEra = getEraForRound(nextRound);
     this.state.round = nextRound;
     if (nextEra !== this.state.era) {
-      liquidatedGold = this.state.towers.reduce((sum, t) => sum + t.totalSpent, 0);
+      const towerRefund = this.state.towers.reduce((sum, t) => sum + t.totalSpent, 0);
+      liquidatedGold = towerRefund + this.state.homeSpentGold;
       this.state.houseGold += liquidatedGold;
       this.state.towers = [];
+      this.state.homeUpgrades = createDefaultHomeUpgrades();
+      this.state.homeSpentGold = 0;
+      this.state.homeHitFlash = 0;
+      this.state.homeAttackCooldown = 0;
       this.state.era = nextEra;
       const newEraDef = getEraDef(nextEra);
       this.state.gridW = newEraDef.gridW;
       this.state.gridH = newEraDef.gridH;
       this.state.coreGx = newEraDef.coreGx;
       this.state.coreGy = newEraDef.coreGy;
-      this.state.spawns = newEraDef.spawns.map((s) => ({ ...s }));
+      const picked = pickActiveSpawns(newEraDef, nextRound, this.state.seed, '');
+      this.state.spawns = picked.spawns;
+      this.state.spawnPool = newEraDef.spawnPool.map((s) => ({ ...s }));
+      this.state.lastSpawnKey = picked.key;
       this.state.obstacles = newEraDef.obstacles.map((o) => ({ ...o }));
-      this.state.houseMaxHp += 40;
+      this.state.houseMaxHp = 140 + (nextEra - 1) * 40;
       this.state.houseHp = this.state.houseMaxHp;
       movedToEra = newEraDef.name;
       this.state.eraBannerText = ERA_MOVE_PUNS[nextEra] ?? `Moved to ${newEraDef.name}!`;
@@ -2234,6 +2425,16 @@ export class GameEngine {
         k.y = coreY + Math.sin(ang) * 38;
       });
       this.saveEraCheckpoint();
+    } else {
+      const eraDef = getEraDef(this.state.era);
+      const picked = pickActiveSpawns(eraDef, nextRound, this.state.seed, this.state.lastSpawnKey);
+      this.state.spawns = picked.spawns;
+      this.state.lastSpawnKey = picked.key;
+      if (picked.spawns.length > prevSpawnCount) {
+        newSpawnsCount = picked.spawns.length;
+        this.state.eraBannerText = `New Critter Door! (${newSpawnsCount} active!)`;
+        this.state.eraBannerTimer = 3.2;
+      }
     }
 
     this.state.roundSummary = {
@@ -2246,6 +2447,7 @@ export class GameEngine {
       unlockedApexTier,
       movedToEra,
       liquidatedGold,
+      newSpawnsCount,
     };
 
     this.state.phase = 'day';

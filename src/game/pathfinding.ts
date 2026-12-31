@@ -82,8 +82,8 @@ export function canPlaceTower(
     return { ok: false, reason: 'Too close to the bed!' };
   }
   for (const s of spawns) {
-    if (Math.abs(s.x - gx) + Math.abs(s.y - gy) <= 1) {
-      return { ok: false, reason: 'Can’t block a critter doorway!' };
+    if (Math.max(Math.abs(s.x - gx), Math.abs(s.y - gy)) <= 1) {
+      return { ok: false, reason: 'Keep a 2-tile buffer around critter doors!' };
     }
   }
   for (const o of obstacles) {

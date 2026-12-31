@@ -319,6 +319,15 @@ export interface EraCheckpoint {
   kittens: KittenState[];
   maxRoundCleared: number;
   unlockedTowers: TowerId[];
+  homeUpgrades?: HomeUpgrades;
+  homeSpentGold?: number;
+}
+
+export interface HomeUpgrades {
+  health: number; // 0..5 (+50 Max HP / lv)
+  armor: number;  // 0..5 (+5 flat dmg reduction / lv)
+  aura: number;   // 0..5 (+10% Dmg & Attack Speed nearby / lv)
+  attack: number; // 0..5 (+15 dmg slow Family Assist shot / lv)
 }
 
 export interface GameState {
@@ -331,11 +340,17 @@ export interface GameState {
   tileSize: number;
   coreGx: number;
   coreGy: number;
-  spawns: Vec2[]; // grid coords
+  spawns: Vec2[]; // active grid coords for THIS round
+  spawnPool: Vec2[]; // all possible door slots for this Era
+  lastSpawnKey: string;
   obstacles: Vec2[]; // unbuildable pillars/furniture
   houseHp: number;
   houseMaxHp: number;
   houseGold: number;
+  homeUpgrades: HomeUpgrades;
+  homeSpentGold: number;
+  homeHitFlash: number;
+  homeAttackCooldown: number;
   kittens: KittenState[];
   towers: TowerState[];
   synergyLinks: SynergyLink[];
@@ -365,6 +380,7 @@ export interface GameState {
     unlockedApexTier?: number;
     movedToEra?: string;
     liquidatedGold?: number;
+    newSpawnsCount?: number;
   } | null;
   totalCombos: number;
   totalKills: number;
@@ -395,6 +411,8 @@ export interface SavePayload {
   houseGold: number;
   houseHp: number;
   houseMaxHp: number;
+  homeUpgrades?: HomeUpgrades;
+  homeSpentGold?: number;
   kittens: KittenState[];
   towers: TowerState[];
   eraCheckpoint: EraCheckpoint | null;
@@ -412,6 +430,10 @@ export type NetMessage =
   | { type: 'place_tower'; playerId: string; towerId: TowerId; gx: number; gy: number }
   | { type: 'upgrade_tower'; playerId: string; towerUid: string; branch?: 'A' | 'B'; fuse?: boolean }
   | { type: 'sell_tower'; playerId: string; towerUid: string }
+  | { type: 'upgrade_home'; playerId: string; track: keyof HomeUpgrades }
+  | { type: 'repair_home'; playerId: string }
+  | { type: 'repair_tower'; playerId: string; towerUid: string }
+  | { type: 'repair_all'; playerId: string }
   | { type: 'pick_draft'; playerId: string; draftIndex: number; cardId: string }
   | { type: 'buy_apex'; playerId: string; apexId: string }
   | { type: 'train_stat'; playerId: string; stat: 'dmg' | 'hp' | 'haste' | 'combo' }

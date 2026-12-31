@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CatNapBanner } from './components/CatNapBanner';
 import { ComicStripModal } from './components/ComicStripModal';
 import { CoachingPopup, HowToPlayModal, type TipId } from './components/HelpPopups';
+import { HomeInspector } from './components/HomeInspector';
 import { Hud } from './components/Hud';
 import { Lobby } from './components/Lobby';
 import { TowerInspector } from './components/TowerInspector';
@@ -10,7 +11,13 @@ import { soundEngine } from './game/audio';
 import { getComicForRound, type ComicStrip } from './game/comics';
 import { TILE_SIZE } from './game/constants';
 import { GameEngine } from './game/engine';
-import { computeWorldTransform, renderGame, type WorldTransform } from './game/renderer';
+import {
+  computeWorldTransform,
+  getFitScale,
+  renderGame,
+  type CameraState,
+  type WorldTransform,
+} from './game/renderer';
 import { decodeSaveCode, encodeSaveCode, loadCampaign, saveCampaign } from './game/storage';
 import type {
   EraId,
@@ -35,6 +42,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [selectedTowerType, setSelectedTowerType] = useState<TowerId | null>(null);
   const [selectedTowerUid, setSelectedTowerUid] = useState<string | null>(null);
+  const [homeOpen, setHomeOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [upgradeTab, setUpgradeTab] = useState<'draft' | 'apex' | 'train'>('draft');
   const [helpOpen, setHelpOpen] = useState(false);
@@ -77,6 +85,24 @@ export default function App() {
   const hoverCellRef = useRef<{ gx: number; gy: number } | null>(null);
   const selectedTowerTypeRef = useRef<TowerId | null>(null);
   const selectedTowerUidRef = useRef<string | null>(null);
+  const homeOpenRef = useRef(false);
+  const cameraRef = useRef<CameraState & { manualDay: boolean; lastEra: number }>({
+    cx: 0,
+    cy: 0,
+    zoom: 1,
+    manualDay: false,
+    lastEra: 0,
+  });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const panStateRef = useRef<{
+    startX: number;
+    startY: number;
+    startCx: number;
+    startCy: number;
+    moved: boolean;
+    pinchDist: number;
+    pinchZoom: number;
+  }>({ startX: 0, startY: 0, startCx: 0, startCy: 0, moved: false, pinchDist: 0, pinchZoom: 1 });
   const localIdRef = useRef('local');
   const roleRef = useRef<PeerRole>('solo');
   const keysRef = useRef<Set<string>>(new Set());
@@ -89,6 +115,9 @@ export default function App() {
   useEffect(() => {
     selectedTowerUidRef.current = selectedTowerUid;
   }, [selectedTowerUid]);
+  useEffect(() => {
+    homeOpenRef.current = homeOpen;
+  }, [homeOpen]);
   useEffect(() => {
     localIdRef.current = localId;
   }, [localId]);
@@ -136,6 +165,14 @@ export default function App() {
             eng.sellTower(msg.towerUid);
           } else if (msg.type === 'pick_draft') {
             eng.pickDraft(peerId, msg.draftIndex, msg.cardId);
+          } else if (msg.type === 'upgrade_home') {
+            eng.upgradeHome(msg.track);
+          } else if (msg.type === 'repair_home') {
+            eng.repairHome();
+          } else if (msg.type === 'repair_tower') {
+            eng.repairTower(msg.towerUid);
+          } else if (msg.type === 'repair_all') {
+            eng.repairAll();
           } else if (msg.type === 'buy_apex') {
             eng.buyApex(peerId, msg.apexId);
           } else if (msg.type === 'train_stat') {
@@ -188,6 +225,15 @@ export default function App() {
       if (!res.ok && res.reason) showToast(res.reason);
     } else if (msg.type === 'sell_tower') {
       eng.sellTower(msg.towerUid);
+    } else if (msg.type === 'upgrade_home') {
+      const res = eng.upgradeHome(msg.track);
+      if (!res.ok && res.reason) showToast(res.reason);
+    } else if (msg.type === 'repair_home') {
+      eng.repairHome();
+    } else if (msg.type === 'repair_tower') {
+      eng.repairTower(msg.towerUid);
+    } else if (msg.type === 'repair_all') {
+      eng.repairAll();
     } else if (msg.type === 'pick_draft') {
       eng.pickDraft(pid, msg.draftIndex, msg.cardId);
     } else if (msg.type === 'buy_apex') {
@@ -433,6 +479,9 @@ export default function App() {
       stickRef.current = { dx: 0, dy: 0 };
       keysRef.current.clear();
     }
+    if (uiState?.phase !== 'day') {
+      setHomeOpen(false);
+    }
   }, [inGame, uiState?.phase, activeComic, upgradeOpen, helpOpen]);
 
   // Main game & render loop
@@ -517,13 +566,60 @@ export default function App() {
         const ctx = canvas.getContext('2d');
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          const topPad = w < 640 ? 68 : 54;
-          const botPad = activeState.phase === 'day' ? 128 : 108;
-          const t = computeWorldTransform(activeState, w, h, topPad, botPad);
+          const topPad = w < 640 ? 74 : 58;
+          const botPad = activeState.phase === 'day' ? 132 : 108;
+          const worldW = activeState.gridW * TILE_SIZE;
+          const worldH = activeState.gridH * TILE_SIZE;
+          const fit = getFitScale(activeState, w, h, topPad, botPad);
+          const cam = cameraRef.current;
+
+          // Reset camera cleanly on Era switch
+          if (cam.lastEra !== activeState.era) {
+            cam.lastEra = activeState.era;
+            cam.cx = worldW / 2;
+            cam.cy = worldH / 2;
+            cam.zoom = fit;
+            cam.manualDay = false;
+          }
+
+          let activeCam: CameraState | null = null;
+          if (activeState.phase === 'night') {
+            // Smooth auto-follow camera on local kitten during Night (clamped to map edges!)
+            // On mobile portrait, zoom comfortably so ~9 tiles span across and 24x24 sprites pop!
+            const minNightZoom = w < 640 ? Math.min(1.1, w / (TILE_SIZE * 9.5)) : fit;
+            const targetZoom = Math.max(fit, minNightZoom);
+            cam.zoom += (targetZoom - cam.zoom) * Math.min(1, dt * 8);
+            const lk = activeState.kittens.find((k) => k.id === localIdRef.current) ?? activeState.kittens[0];
+            const targetCx = lk ? lk.x : worldW / 2;
+            const targetCy = lk ? lk.y : worldH / 2;
+            cam.cx += (targetCx - cam.cx) * Math.min(1, dt * 10);
+            cam.cy += (targetCy - cam.cy) * Math.min(1, dt * 10);
+            const halfW = w / 2 / cam.zoom;
+            const halfH = Math.max(120, h - topPad - botPad) / 2 / cam.zoom;
+            const pad = 28;
+            cam.cx = halfW * 2 >= worldW + pad * 2 ? worldW / 2 : Math.max(halfW - pad, Math.min(worldW + pad - halfW, cam.cx));
+            cam.cy = halfH * 2 >= worldH + pad * 2 ? worldH / 2 : Math.max(halfH - pad, Math.min(worldH + pad - halfH, cam.cy));
+            activeCam = { cx: cam.cx, cy: cam.cy, zoom: cam.zoom };
+          } else if (cam.manualDay && cam.zoom > fit * 1.02) {
+            const halfW = w / 2 / cam.zoom;
+            const halfH = Math.max(120, h - topPad - botPad) / 2 / cam.zoom;
+            const pad = 44;
+            cam.cx = halfW * 2 >= worldW + pad * 2 ? worldW / 2 : Math.max(halfW - pad, Math.min(worldW + pad - halfW, cam.cx));
+            cam.cy = halfH * 2 >= worldH + pad * 2 ? worldH / 2 : Math.max(halfH - pad, Math.min(worldH + pad - halfH, cam.cy));
+            activeCam = { cx: cam.cx, cy: cam.cy, zoom: cam.zoom };
+          } else {
+            cam.cx = worldW / 2;
+            cam.cy = worldH / 2;
+            cam.zoom = fit;
+            activeCam = null;
+          }
+
+          const t = computeWorldTransform(activeState, w, h, topPad, botPad, activeCam);
           transformRef.current = t;
           renderGame(ctx, activeState, w, h, t, {
             selectedTowerType: selectedTowerTypeRef.current,
             selectedTowerUid: selectedTowerUidRef.current,
+            selectedHome: homeOpenRef.current,
             hoverCell: hoverCellRef.current,
             localPlayerId: localIdRef.current,
           });
@@ -544,6 +640,32 @@ export default function App() {
     return () => cancelAnimationFrame(rafId);
   }, [inGame]);
 
+  const adjustDayZoom = (factor: number) => {
+    const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
+    if (!state) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const topPad = w < 640 ? 74 : 58;
+    const botPad = 132;
+    const fit = getFitScale(state, w, h, topPad, botPad);
+    const cam = cameraRef.current;
+    const nextZoom = Math.max(fit, Math.min(1.65, cam.zoom * factor));
+    cam.zoom = nextZoom;
+    cam.manualDay = nextZoom > fit * 1.02;
+  };
+
+  const resetFitZoom = () => {
+    const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
+    if (!state) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fit = getFitScale(state, w, h, w < 640 ? 74 : 58, 132);
+    cameraRef.current.cx = (state.gridW * TILE_SIZE) / 2;
+    cameraRef.current.cy = (state.gridH * TILE_SIZE) / 2;
+    cameraRef.current.zoom = fit;
+    cameraRef.current.manualDay = false;
+  };
+
   const pointerToGrid = (clientX: number, clientY: number) => {
     const t = transformRef.current;
     if (!t) return null;
@@ -554,22 +676,95 @@ export default function App() {
     return { gx, gy, wx, wy };
   };
 
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    soundEngine.unlock();
+    const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
+    if (!state || state.phase !== 'day') return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    const ptrs = activePointersRef.current;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const cam = cameraRef.current;
+    if (ptrs.size === 2) {
+      const [a, b] = Array.from(ptrs.values());
+      panStateRef.current.pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
+      panStateRef.current.pinchZoom = cam.zoom;
+      panStateRef.current.moved = true;
+    } else if (ptrs.size === 1) {
+      panStateRef.current = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startCx: cam.cx,
+        startCy: cam.cy,
+        moved: false,
+        pinchDist: 0,
+        pinchZoom: cam.zoom,
+      };
+    }
+  };
+
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const p = pointerToGrid(e.clientX, e.clientY);
     hoverCellRef.current = p ? { gx: p.gx, gy: p.gy } : null;
+
+    const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
+    if (!state || state.phase !== 'day') return;
+    const ptrs = activePointersRef.current;
+    if (!ptrs.has(e.pointerId)) return;
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    const cam = cameraRef.current;
+    if (ptrs.size >= 2) {
+      const [a, b] = Array.from(ptrs.values());
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (panStateRef.current.pinchDist > 10) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const fit = getFitScale(state, w, h, w < 640 ? 74 : 58, 132);
+        const nextZoom = Math.max(fit, Math.min(1.65, panStateRef.current.pinchZoom * (d / panStateRef.current.pinchDist)));
+        cam.zoom = nextZoom;
+        cam.manualDay = nextZoom > fit * 1.02;
+      }
+      panStateRef.current.moved = true;
+      return;
+    }
+
+    const dx = e.clientX - panStateRef.current.startX;
+    const dy = e.clientY - panStateRef.current.startY;
+    if (Math.hypot(dx, dy) > 8) {
+      panStateRef.current.moved = true;
+      if (cam.manualDay) {
+        cam.cx = panStateRef.current.startCx - dx / cam.zoom;
+        cam.cy = panStateRef.current.startCy - dy / cam.zoom;
+      }
+    }
   };
 
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    soundEngine.unlock();
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const ptrs = activePointersRef.current;
+    const wasTracked = ptrs.has(e.pointerId);
+    ptrs.delete(e.pointerId);
+    if (!wasTracked || ptrs.size > 0 || panStateRef.current.moved) return;
+
     const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
     if (!state || state.phase !== 'day') return;
     const p = pointerToGrid(e.clientX, e.clientY);
     if (!p) return;
 
+    // Tapping Home tile opens HomeInspector!
+    if (p.gx === state.coreGx && p.gy === state.coreGy) {
+      setHomeOpen(true);
+      setSelectedTowerUid(null);
+      setSelectedTowerType(null);
+      return;
+    }
+
     // Clicking existing tower selects it
     const existing = state.towers.find((tw) => tw.gx === p.gx && tw.gy === p.gy);
     if (existing) {
       setSelectedTowerUid(existing.id);
+      setHomeOpen(false);
       setSelectedTowerType(null);
       return;
     }
@@ -584,7 +779,14 @@ export default function App() {
       });
     } else {
       setSelectedTowerUid(null);
+      setHomeOpen(false);
     }
+  };
+
+  const handleCanvasWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const state = roleRef.current === 'guest' ? guestStateRef.current : engineRef.current?.state;
+    if (!state || state.phase !== 'day') return;
+    adjustDayZoom(e.deltaY < 0 ? 1.12 : 0.89);
   };
 
   const handleCopyInvite = () => {
@@ -631,6 +833,9 @@ export default function App() {
         ref={canvasRef}
         onPointerMove={handleCanvasPointerMove}
         onPointerDown={handleCanvasPointerDown}
+        onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={(e) => activePointersRef.current.delete(e.pointerId)}
+        onWheel={handleCanvasWheel}
         className="block w-full h-full touch-none"
       />
 
@@ -643,7 +848,10 @@ export default function App() {
           selectedTowerType={selectedTowerType}
           onSelectTowerType={(id) => {
             setSelectedTowerType(id);
-            if (id) setSelectedTowerUid(null);
+            if (id) {
+              setSelectedTowerUid(null);
+              setHomeOpen(false);
+            }
           }}
           onToggleMute={() => {
             const next = !muted;
@@ -653,9 +861,20 @@ export default function App() {
           onOpenUpgrades={(tab) => {
             setUpgradeTab(tab);
             setUpgradeOpen(true);
+            setHomeOpen(false);
+            setSelectedTowerUid(null);
           }}
           onOpenHelp={() => setHelpOpen(true)}
           onOpenComic={() => setActiveComic(getComicForRound(uiState.round, localKitten.name))}
+          onOpenHome={() => {
+            setHomeOpen((v) => !v);
+            setSelectedTowerUid(null);
+            setSelectedTowerType(null);
+          }}
+          onRepairAll={() => sendAction({ type: 'repair_all', playerId: localId })}
+          onZoomIn={() => adjustDayZoom(1.22)}
+          onZoomOut={() => adjustDayZoom(0.82)}
+          onFitMap={resetFitZoom}
           onReadyNap={() =>
             sendAction({
               type: 'ready_nap',
@@ -680,7 +899,16 @@ export default function App() {
         onUpgrade={(towerUid, branch, fuse) =>
           sendAction({ type: 'upgrade_tower', playerId: localId, towerUid, branch, fuse })
         }
+        onRepair={(towerUid) => sendAction({ type: 'repair_tower', playerId: localId, towerUid })}
         onSell={(towerUid) => sendAction({ type: 'sell_tower', playerId: localId, towerUid })}
+      />
+
+      <HomeInspector
+        open={homeOpen}
+        state={uiState}
+        onClose={() => setHomeOpen(false)}
+        onUpgradeHome={(track) => sendAction({ type: 'upgrade_home', playerId: localId, track })}
+        onRepairHome={() => sendAction({ type: 'repair_home', playerId: localId })}
       />
 
       {localKitten && (

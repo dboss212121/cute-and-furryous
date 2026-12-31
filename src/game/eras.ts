@@ -10,7 +10,8 @@ export interface EraDef {
   gridH: number;
   coreGx: number;
   coreGy: number;
-  spawns: Vec2[];
+  spawns: Vec2[]; // default starting spawns
+  spawnPool: Vec2[]; // all possible doorway slots across all 4 edges
   obstacles: Vec2[];
   theme: {
     bg: string;
@@ -38,17 +39,26 @@ export const ERAS: EraDef[] = [
     subtitle: 'Alleyway Beginnings (R1–10)',
     startRound: 1,
     endRound: 10,
-    gridW: 11,
-    gridH: 9,
-    coreGx: 5,
-    coreGy: 4,
+    gridW: 15,
+    gridH: 12,
+    coreGx: 7,
+    coreGy: 6,
     spawns: [
-      { x: 0, y: 4 },
-      { x: 10, y: 4 },
+      { x: 0, y: 6 },
+      { x: 14, y: 6 },
+    ],
+    spawnPool: [
+      { x: 0, y: 6 },
+      { x: 14, y: 6 },
+      { x: 7, y: 0 },
+      { x: 7, y: 11 },
+      { x: 0, y: 2 },
+      { x: 14, y: 9 },
     ],
     obstacles: [
-      { x: 3, y: 2 },
-      { x: 7, y: 6 },
+      { x: 4, y: 3 },
+      { x: 10, y: 8 },
+      { x: 4, y: 8 },
     ],
     theme: {
       bg: '#4b3123',
@@ -85,19 +95,28 @@ export const ERAS: EraDef[] = [
     subtitle: 'Parkside Upgrade (R11–20)',
     startRound: 11,
     endRound: 20,
-    gridW: 13,
-    gridH: 10,
-    coreGx: 6,
-    coreGy: 5,
+    gridW: 17,
+    gridH: 13,
+    coreGx: 8,
+    coreGy: 6,
     spawns: [
-      { x: 0, y: 2 },
-      { x: 0, y: 7 },
-      { x: 12, y: 5 },
+      { x: 0, y: 6 },
+      { x: 16, y: 6 },
+    ],
+    spawnPool: [
+      { x: 0, y: 3 },
+      { x: 0, y: 9 },
+      { x: 16, y: 6 },
+      { x: 8, y: 0 },
+      { x: 8, y: 12 },
+      { x: 16, y: 2 },
+      { x: 16, y: 10 },
     ],
     obstacles: [
-      { x: 4, y: 4 },
-      { x: 8, y: 3 },
-      { x: 8, y: 7 },
+      { x: 5, y: 4 },
+      { x: 5, y: 8 },
+      { x: 11, y: 4 },
+      { x: 11, y: 8 },
     ],
     theme: {
       bg: '#166534',
@@ -122,7 +141,7 @@ export const ERAS: EraDef[] = [
       'Rain drummed on the tarp while Maya read bedtime stories to the fluff.',
       'The Dumpster Baron rolls up! Clear him to claim a free Camper Van!',
     ],
-    sandboxGold: 290,
+    sandboxGold: 320,
     sandboxLevel: 8,
     sandboxBankedXp: 130,
     sandboxDrafts: 4,
@@ -134,19 +153,28 @@ export const ERAS: EraDef[] = [
     subtitle: 'Road-Trip Fortress (R21–30)',
     startRound: 21,
     endRound: 30,
-    gridW: 15,
-    gridH: 11,
-    coreGx: 7,
-    coreGy: 5,
+    gridW: 19,
+    gridH: 14,
+    coreGx: 9,
+    coreGy: 7,
     spawns: [
-      { x: 0, y: 5 },
-      { x: 14, y: 2 },
-      { x: 14, y: 8 },
+      { x: 0, y: 7 },
+      { x: 18, y: 7 },
+    ],
+    spawnPool: [
+      { x: 0, y: 7 },
+      { x: 0, y: 3 },
+      { x: 18, y: 3 },
+      { x: 18, y: 10 },
+      { x: 9, y: 0 },
+      { x: 5, y: 13 },
+      { x: 13, y: 13 },
     ],
     obstacles: [
-      { x: 4, y: 3 },
-      { x: 4, y: 7 },
-      { x: 10, y: 5 },
+      { x: 5, y: 4 },
+      { x: 5, y: 10 },
+      { x: 13, y: 4 },
+      { x: 13, y: 10 },
     ],
     theme: {
       bg: '#3b2454',
@@ -171,7 +199,7 @@ export const ERAS: EraDef[] = [
       'El Bandito Trashpanda sent a ransom note written in ketchup.',
       'Boss night in the Wal-Mart parking lot! Next stop: REAL WALLS!',
     ],
-    sandboxGold: 520,
+    sandboxGold: 560,
     sandboxLevel: 16,
     sandboxBankedXp: 240,
     sandboxDrafts: 7,
@@ -183,20 +211,29 @@ export const ERAS: EraDef[] = [
     subtitle: 'Indoor Heat! (R31–40)',
     startRound: 31,
     endRound: 40,
-    gridW: 16,
-    gridH: 12,
-    coreGx: 8,
-    coreGy: 6,
+    gridW: 20,
+    gridH: 15,
+    coreGx: 10,
+    coreGy: 7,
     spawns: [
-      { x: 0, y: 2 },
-      { x: 0, y: 9 },
-      { x: 15, y: 6 },
+      { x: 0, y: 7 },
+      { x: 19, y: 7 },
+    ],
+    spawnPool: [
+      { x: 0, y: 3 },
+      { x: 0, y: 11 },
+      { x: 19, y: 3 },
+      { x: 19, y: 11 },
+      { x: 10, y: 0 },
+      { x: 10, y: 14 },
+      { x: 5, y: 0 },
+      { x: 15, y: 14 },
     ],
     obstacles: [
-      { x: 5, y: 4 },
-      { x: 5, y: 7 },
-      { x: 11, y: 3 },
-      { x: 11, y: 8 },
+      { x: 6, y: 5 },
+      { x: 6, y: 9 },
+      { x: 14, y: 5 },
+      { x: 14, y: 9 },
     ],
     theme: {
       bg: '#3f2733',
@@ -221,7 +258,7 @@ export const ERAS: EraDef[] = [
       'Maya whispered "one more round before bed." Classic lie.',
       'Mega-Possum Rex pretends to faint before raging! Stay alert!',
     ],
-    sandboxGold: 820,
+    sandboxGold: 860,
     sandboxLevel: 25,
     sandboxBankedXp: 360,
     sandboxDrafts: 10,
@@ -233,21 +270,29 @@ export const ERAS: EraDef[] = [
     subtitle: 'Part 1 Finale (R41–50)',
     startRound: 41,
     endRound: 50,
-    gridW: 18,
-    gridH: 13,
-    coreGx: 9,
-    coreGy: 6,
+    gridW: 22,
+    gridH: 16,
+    coreGx: 11,
+    coreGy: 8,
     spawns: [
-      { x: 0, y: 3 },
-      { x: 0, y: 9 },
-      { x: 17, y: 3 },
-      { x: 17, y: 9 },
+      { x: 0, y: 8 },
+      { x: 21, y: 8 },
+    ],
+    spawnPool: [
+      { x: 0, y: 4 },
+      { x: 0, y: 12 },
+      { x: 21, y: 4 },
+      { x: 21, y: 12 },
+      { x: 7, y: 0 },
+      { x: 15, y: 0 },
+      { x: 7, y: 15 },
+      { x: 15, y: 15 },
     ],
     obstacles: [
-      { x: 5, y: 5 },
-      { x: 5, y: 7 },
-      { x: 12, y: 5 },
-      { x: 12, y: 7 },
+      { x: 7, y: 5 },
+      { x: 7, y: 11 },
+      { x: 15, y: 5 },
+      { x: 15, y: 11 },
     ],
     theme: {
       bg: '#2f6f3b',
@@ -272,7 +317,7 @@ export const ERAS: EraDef[] = [
       'Something mechanical is ticking in the bushes... and howling.',
       'FINALE! Alpha Howler & the Mecha-Mousetrap! Win to earn Part 1 Victory!',
     ],
-    sandboxGold: 1200,
+    sandboxGold: 1260,
     sandboxLevel: 35,
     sandboxBankedXp: 500,
     sandboxDrafts: 14,
@@ -286,6 +331,54 @@ export function getEraDef(era: EraId): EraDef {
 
 export function getEraForRound(round: number): EraId {
   return Math.min(5, Math.max(1, Math.ceil(round / 10))) as EraId;
+}
+
+/**
+ * Escalates active simultaneous spawns every 3 rounds within each Era:
+ * R1-3 -> 2, R4-6 -> 3, R7-9 -> 4, R10 -> 5 (capped at spawnPool.length)
+ */
+export function getActiveSpawnCountForRound(round: number, poolSize: number): number {
+  const inEra = ((round - 1) % 10) + 1;
+  const want = inEra <= 3 ? 2 : inEra <= 6 ? 3 : inEra <= 9 ? 4 : 5;
+  return Math.min(poolSize, want);
+}
+
+/**
+ * Deterministically rotates which doors from spawnPool are active for `round`,
+ * never repeating the exact same door combo as `lastSpawnKey` when alternatives exist.
+ */
+export function pickActiveSpawns(
+  eraDef: EraDef,
+  round: number,
+  seed: number,
+  lastSpawnKey: string
+): { spawns: Vec2[]; key: string } {
+  const pool = eraDef.spawnPool;
+  const count = getActiveSpawnCountForRound(round, pool.length);
+  const hash = (n: number) => {
+    let x = Math.imul(n ^ seed, 2654435761);
+    x ^= x >>> 13;
+    return (x >>> 0);
+  };
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const indices = pool.map((_, i) => i);
+    // Deterministic Fisher-Yates shuffle
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = hash(round * 97 + attempt * 31 + i * 13) % (i + 1);
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    const chosen = indices.slice(0, count).sort((a, b) => a - b);
+    const key = chosen.join(',');
+    if (key !== lastSpawnKey || count >= pool.length || attempt === 11) {
+      return {
+        spawns: chosen.map((idx) => ({ ...pool[idx] })),
+        key,
+      };
+    }
+  }
+  const fallback = pool.slice(0, count).map((p) => ({ ...p }));
+  return { spawns: fallback, key: fallback.map((_, i) => i).join(',') };
 }
 
 export function getNapQuipForRound(round: number): { title: string; quip: string } {

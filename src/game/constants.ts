@@ -150,3 +150,62 @@ export const ERA_MOVE_PUNS: Record<number, string> = {
 };
 
 export const SAVE_STORAGE_KEY = 'khtd_cute_and_furryous_save_v1';
+
+export const HOME_AURA_RADIUS = 185; // ~3.85 tiles around Home
+export const HOME_ATTACK_RANGE = 225;
+export const HOME_ATTACK_RATE = 0.45; // slow weak turret assists
+export const HOME_MAX_LEVEL = 5;
+
+export const HOME_UPGRADE_META: Record<
+  'health' | 'armor' | 'aura' | 'attack',
+  { label: string; icon: string; desc: string; costs: number[]; color: string }
+> = {
+  health: {
+    label: 'Reinforced Walls',
+    icon: '🧱',
+    desc: '+50 Max HP (+50 heal now)',
+    costs: [40, 60, 90, 125, 170],
+    color: '#4ade80',
+  },
+  armor: {
+    label: 'Home Armor',
+    icon: '🛡️',
+    desc: '+5 flat dmg block per hit',
+    costs: [45, 70, 100, 140, 185],
+    color: '#60a5fa',
+  },
+  aura: {
+    label: 'Cozy Aura',
+    icon: '✨',
+    desc: '+10% Dmg & Spd near Home',
+    costs: [50, 80, 115, 155, 200],
+    color: '#c084fc',
+  },
+  attack: {
+    label: 'Family Assist',
+    icon: '🥿',
+    desc: '+15 Dmg slow pew from Home',
+    costs: [50, 80, 115, 155, 200],
+    color: '#fb923c',
+  },
+};
+
+export function createDefaultHomeUpgrades() {
+  return { health: 0, armor: 0, aura: 0, attack: 0 };
+}
+
+export function getHomeUpgradeCost(track: 'health' | 'armor' | 'aura' | 'attack', currentLevel: number): number {
+  return HOME_UPGRADE_META[track].costs[currentLevel] ?? 200;
+}
+
+export function getTowerRepairCost(baseCost: number, hp: number, maxHp: number): number {
+  if (hp >= maxHp) return 0;
+  const missingFrac = (maxHp - hp) / Math.max(1, maxHp);
+  return Math.max(5, Math.round((baseCost * 0.15 * missingFrac) / 5) * 5);
+}
+
+export function getHomeRepairCost(hp: number, maxHp: number): number {
+  if (hp >= maxHp) return 0;
+  const missing = maxHp - hp;
+  return Math.max(5, Math.round((missing / 5) / 5) * 5);
+}
